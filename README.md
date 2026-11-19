@@ -21,7 +21,7 @@
 
 它不试图成为第二个 Vortex。它只把四件事做好：**导入、部署、排序、诊断**；外加一条别人不太管的事——**下载要看得见、断了能接**。
 
-**[下载最新便携版](https://github.com/XFxzz3456/CyberDeck-Launcher/releases/latest)** · 解压双击即用，不需要安装器、不写注册表。
+**[下载最新便携版](https://github.com/XFxzz3456/CyberDeck-Launcher/releases/latest)** · 解压双击即用，不写注册表。想要开始菜单快捷方式，Release 里也提供 NSIS 安装包（`*.x64-setup.exe`，装到当前用户目录，不会覆盖便携目录的 exe）。
 
 ![模组库](docs/screenshots/library.png)
 
@@ -518,7 +518,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\real-env-check.ps1 -
 - 环境体检对「部署时尚未记录 size/mtime」的旧条目只查存在性，不查内容是否被替换。
 - 播放集切换不做额外的全量备份，只依赖 `deploy_mod` 内部已有的自动备份。
 - 游戏更新熔断只拦部署入口（`set_mod_enabled` / 播放集切换 / 修复）；导入、浏览、看配置不受影响。
-- 当前发行版是便携目录，不含 NSIS 安装包。
+- 主分发形态是便携目录；Release 同时提供 NSIS 安装包，但它装到 `%LOCALAPPDATA%`，不会替换便携目录的 exe——两种形态别混用。
 
 ## 下载安装
 
@@ -528,10 +528,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\real-env-check.ps1 -
 
 **校验**（1.9.0，可核对下载是否完整）：
 
-| 产物 | 大小 | md5 |
+| 产物 | 大小 | sha256 |
 | --- | --- | --- |
-| `CyberDeck Launcher.exe` | 11,181,056 B（10.66 MB） | `7db69e5442c7395d2bfb4cde3ffa94af` |
-| `CyberDeck.Launcher.1.9.0.zip` | 由 `v1.9.0` tag 发版流水线产出 | 见 Release 页 assets |
+| `CyberDeck.Launcher.1.9.0.zip`（便携包，内含 exe） | 5,773,463 B（5.51 MiB） | `0d262441a6b75c835e1b0f92b4fbd3b90a43bf9adbb0bb69aa6ad5bfcc96c23f` |
+| `CyberDeck.Launcher.1.9.0.x64-setup.exe`（安装包 / 更新包） | 4,566,283 B（4.35 MiB） | `4ad61dc4ff71413f22c20d0261a84c2f9bd4cbbb6fc9aac38718f5dafef58fe9` |
+| `latest.json`（更新清单） | 1,126 B | `631dbbbf5274409a19f113027562e485842db4ab2ebf872d1cb215299122e7e5` |
+
+三个值均取自 GitHub Release `v1.9.0` 的 API `digest`，与本地构建产物一致。zip 内的 `CyberDeck Launcher.exe` md5 为 `7db69e5442c7395d2bfb4cde3ffa94af`（11,181,056 B）。
 
 从旧版（NightCity Loader / 0.x）升级：直接替换 exe，数据目录会自动识别与迁移。
 
