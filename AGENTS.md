@@ -1,7 +1,7 @@
 # AGENTS.md — CyberDeck Launcher 执行规范
 
 > 本文件是**执行层**规范：目录约定、版本发布流程、构建与门禁命令。
-> **规则级**长期结论（铁律、环境坑、事故教训）收敛在 `docs/MEMORY-CANON.md`，两者配合阅读。
+> **规则级**长期结论（铁律、环境坑、事故教训）收敛在 `docs/SESSION-START.md §7`，两者配合阅读。
 > **新会话接手先读 `docs/SESSION-START.md`**：进度载体已迁到 GitHub Issues，含「第一句话」模板与上下文落点。
 > 修改本文件需在 `CHANGELOG.md` 留痕。
 
@@ -92,7 +92,7 @@ grep -rn '"v\?[0-9]\+\.[0-9]\+\.[0-9]\+"' src/ --include="*.ts" --include="*.tsx
 - [ ] `node scripts/gate.mjs` 全绿
 - [ ] `CHANGELOG.md` 追加版本段（时间 / 标号 / 模块 / 新增·变更·修复 / 验证 / 边界）
 - [ ] `HANDOFF.md` 更新版本状态段
-- [ ] `docs/MEMORY-CANON.md` 第 4 节「当前版本状态」更新
+- [ ] `docs/SESSION-START.md §7` 第 4 节「当前版本状态」更新
 - [ ] 文档以 GitHub 仓库 `CHANGELOG.md` / `HANDOFF.md` / `docs/` 为准（**2026-11-07 起不再同步项目网盘与资料库**）
 - [ ] `git tag vX.Y.Z`（仓库建立后强制执行）
 
@@ -139,7 +139,7 @@ CARGO_PROFILE_RELEASE_LTO=false node_modules/.bin/tauri.cmd build --no-bundle
 3. 硬链接身份比对必须用 `GetFileInformationByHandle`；
 4. **Mutex 内不做 IO**：无锁 IO → 短锁登记 → 锁外 emit。
 
-其余铁律（数据文件、环境归因、工具链踩坑）见 `docs/MEMORY-CANON.md` 第 2 节。
+其余铁律（数据文件、环境归因、工具链踩坑）见 `docs/SESSION-START.md §7` 第 2 节。
 
 ---
 
