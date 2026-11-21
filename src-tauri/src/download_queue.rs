@@ -56,6 +56,9 @@ pub struct DownloadTask {
     pub file_id: u64,
     /// 展示名（模组名或文件名）。
     pub name: String,
+    /// 模组封面 URL（来源：库条目的 nexus_cover_url），供前端下载中心展示。
+    #[serde(default)]
+    pub cover_url: Option<String>,
     /// 落盘文件名（已清洗）。
     pub file_name: String,
     pub status: DownloadStatus,
@@ -366,6 +369,39 @@ pub fn set_settings(data_dir: &Path, mut next: DownloadQueueSettings) -> Downloa
 
 /// 入队。返回入队后的任务。
 pub fn add(
+    app: &AppHandle,
+    mod_id: u64,
+    file_id: u64,
+    name: Option<String>,
+    nxm_key: Option<String>,
+    nxm_expires: Option<String>,
+    auto_import: Option<bool>,
+) -> AppResult<DownloadTask> {
+    let store = app.state::<Store>();
+    let data_dir = store.data_dir.clone();
+    // 按 mod_id 回填封面：库里同一模组的 nexus_cover_url 直接给下载中心用。
+    let cover_url = store.snapshot_data().mods.iter().find_map(|entry| {
+        if entry.nexus.as_ref().map(|n| n.mod_id) == Some(mod_id) {
+            entry.nexus_cover_url.clone()
+        } else {
+            None
+        }
+    });
+    drop(store);
+    add_inner(
+        &data_dir,
+        mod_id,
+        file_id,
+        name,
+        nxm_key,
+        nxm_expires,
+        auto_import,
+        cover_url,
+    )
+}
+
+/// 真正入队的地方；cover_url 由调用方从库里查好后传进来。
+fn add_inner(
     data_dir: &Path,
     mod_id: u64,
     file_id: u64,
@@ -373,6 +409,7 @@ pub fn add(
     nxm_key: Option<String>,
     nxm_expires: Option<String>,
     auto_import: Option<bool>,
+    cover_url: Option<String>,
 ) -> AppResult<DownloadTask> {
     if file_id == 0 {
         return Err(CommandError::new(
@@ -387,6 +424,7 @@ pub fn add(
         mod_id,
         file_id,
         name: display,
+        cover_url,
         file_name,
         status: DownloadStatus::Queued,
         received: 0,
@@ -1047,17 +1085,17 @@ mod tests {
         let _guard = reset_queue();
         let dir = tmp_dir("add");
         // 没有 fileId 的链接不能下载。
-        let err = add(&dir, 1, 0, None, None, None, None).unwrap_err();
+        let err = add_inner(&dir, 1, 0, None, None, None, None, None).unwrap_err();
         assert_eq!(err.code, "DOWNLOAD_QUEUE_INVALID");
         // 正常入队。
-        let task = add(&dir, 42, 7, Some("Some Mod".into()), None, None, None).unwrap();
+        let task = add_inner(&dir, 42, 7, Some("Some Mod".into()), None, None, None, None).unwrap();
         assert_eq!(task.status, DownloadStatus::Queued);
         // 同文件重复入队被拒。
-        let err = add(&dir, 42, 7, None, None, None, None).unwrap_err();
+        let err = add_inner(&dir, 42, 7, None, None, None, None, None).unwrap_err();
         assert_eq!(err.code, "DOWNLOAD_QUEUE_DUPLICATE");
         // 但失败/取消/完成后的同文件允许重新排队。
         patch(&dir, &task.id, |task| task.status = DownloadStatus::Failed);
-        assert!(add(&dir, 42, 7, None, None, None, None).is_ok());
+        assert!(add_inner(&dir, 42, 7, None, None, None, None, None).is_ok());
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -1065,7 +1103,7 @@ mod tests {
     fn queued_task_state_machine_without_worker() {
         let _guard = reset_queue();
         let dir = tmp_dir("state");
-        let task = add(&dir, 1, 1, None, None, None, None).unwrap();
+        let task = add_inner(&dir, 1, 1, None, None, None, None, None).unwrap();
         // Queued（无 worker）可以直接暂停。
         let paused = pause(&dir, &task.id).unwrap();
         assert_eq!(paused.status, DownloadStatus::Paused);
@@ -1086,7 +1124,7 @@ mod tests {
     fn persisted_queue_survives_restart_and_requeues_downloading() {
         let _guard = reset_queue();
         let dir = tmp_dir("persist");
-        let task = add(&dir, 9, 3, Some("Persisted Mod".into()), Some("k".into()), Some("9".into()), Some(true)).unwrap();
+        let task = add_inner(&dir, 9, 3, Some("Persisted Mod".into()), Some("k".into()), Some("9".into()), Some(true), None).unwrap();
         // 模拟"下载中进程被杀"：落成 Downloading 后直接重放 load。
         patch(&dir, &task.id, |task| {
             task.status = DownloadStatus::Downloading;
@@ -1152,7 +1190,7 @@ mod tests {
     fn interrupted_wait_settles_as_paused_or_cancelled() {
         let _guard = reset_queue();
         let dir = tmp_dir("settle");
-        let mut task = add(&dir, 21, 8, Some("M".into()), None, None, None).unwrap();
+        let mut task = add_inner(&dir, 21, 8, Some("M".into()), None, None, None, None).unwrap();
         task.status = DownloadStatus::Downloading;
 
         // 等待期点暂停 → Paused，不落 finished_at、不残留 error。

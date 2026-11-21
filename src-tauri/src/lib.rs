@@ -437,11 +437,12 @@ async fn pack_install(
 /// 把缺失项压进下载队列。`premium` 为 false 时只返回需要手动打开的页面列表。
 #[tauri::command]
 fn pack_queue_downloads(
+    app: tauri::AppHandle,
     store: State<'_, Store>,
     path: String,
     premium: bool,
 ) -> AppResult<pack::PackQueueReport> {
-    pack::queue_downloads(store.inner(), Path::new(&path), premium)
+    pack::queue_downloads(&app, store.inner(), Path::new(&path), premium)
 }
 
 /// 免费号的引导队列：只拿「该打开哪些页面」。
@@ -2719,10 +2720,7 @@ fn download_queue_add(
     expires: Option<String>,
     auto_import: Option<bool>,
 ) -> AppResult<download_queue::DownloadTask> {
-    let store = app.state::<Store>();
-    let data_dir = store.data_dir.clone();
-    drop(store);
-    let task = download_queue::add(&data_dir, mod_id, file_id, name, key, expires, auto_import)?;
+    let task = download_queue::add(&app, mod_id, file_id, name, key, expires, auto_import)?;
     download_queue::pump(&app);
     Ok(task)
 }

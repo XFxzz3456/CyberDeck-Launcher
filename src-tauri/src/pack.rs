@@ -23,6 +23,7 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use tauri::AppHandle;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
@@ -1047,7 +1048,7 @@ pub fn install_missing(
 ///
 /// `premium` 为 false 时一个都不入队——Nexus 不给免费账号签 API 直链，硬排只会
 /// 让每个任务都以 403 失败。此时返回「需要手动点」的页面列表，前端做成引导队列。
-pub fn queue_downloads(store: &Store, path: &Path, premium: bool) -> AppResult<PackQueueReport> {
+pub fn queue_downloads(app: &AppHandle, store: &Store, path: &Path, premium: bool) -> AppResult<PackQueueReport> {
     let manifest = read_manifest(path)?;
     let snapshot = store.snapshot_data();
     let mut report = PackQueueReport::default();
@@ -1079,7 +1080,7 @@ pub fn queue_downloads(store: &Store, path: &Path, premium: bool) -> AppResult<P
             continue;
         }
         match crate::download_queue::add(
-            &store.data_dir,
+            app,
             mod_id,
             file_id,
             Some(item.name.clone()),
