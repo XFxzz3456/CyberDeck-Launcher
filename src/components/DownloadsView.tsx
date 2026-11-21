@@ -24,6 +24,7 @@ import { api, normalizeError } from "../lib/api";
 import { t, type MessageKey } from "../i18n";
 import { formatBytes } from "../lib/format";
 import { Badge } from "./ui";
+import { CoverArt } from "./CoverArt";
 
 /** 状态 → 词条键。 */
 const STATUS_KEY: Record<DownloadTaskStatus, MessageKey> = {
@@ -326,6 +327,78 @@ export function DownloadsView({
     (task) => task.status === "completed" || task.status === "failed" || task.status === "cancelled",
   ).length;
 
+  // 主卡：优先第一个进行中（下载中 / 等待中）的任务；都在收尾状态时退到第一条。
+  // 其余任务进「等待下载队列」，主卡永远是画面重心。
+  const heroTask = running[0] ?? tasks[0] ?? null;
+  const heroPct = heroTask ? percent(heroTask) : null;
+  const heroSpeed = heroTask ? speeds.get(heroTask.id) ?? 0 : 0;
+  // 折线采的是总速率（含批量更新），峰值沿用同一口径，不另造数据源。
+  const peakSpeed = Math.max(0, ...speedHistory);
+  const waitTasks = heroTask ? tasks.filter((task) => task.id !== heroTask.id) : [];
+
+  /** 状态徽标：下载中转圈、等待中带重试次数，主卡与队列项共用。 */
+  const renderStatus = (task: DownloadTask) => (
+    <span className={`download-status is-${task.status}`}>
+      {task.status === "downloading" ? <RefreshCw size={11} className="spin" /> : null}
+      {t(STATUS_KEY[task.status])}
+      {task.retries > 0 && task.status === "queued"
+        ? ` · ${t("downloads.retrySuffix", { count: task.retries })}`
+        : ""}
+    </span>
+  );
+
+  /**
+   * 错误行 + 操作按钮。主卡顶部已有暂停 / 继续按钮，传 false 避免重复；
+   * 取消 / 移除 / 鉴权直达入口一律保留，不因改版丢功能。
+   */
+  const renderControls = (task: DownloadTask, showPauseResume = true) => (
+    <>
+      {task.error ? (
+        <div className="download-error">
+          <span>{task.error}</span>
+          {onOpenNexusSettings && AUTH_ERROR_RE.test(task.error) ? (
+            <button className="link-btn" onClick={onOpenNexusSettings}>
+              {t("downloads.openNexusSettings")}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="download-actions">
+        {showPauseResume && (task.status === "downloading" || task.status === "queued") ? (
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => void act(() => api.downloadQueuePause(task.id))}
+          >
+            <Pause size={13} /> {t("downloads.pause")}
+          </button>
+        ) : null}
+        {showPauseResume && (task.status === "paused" || task.status === "failed") ? (
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => void act(() => api.downloadQueueResume(task.id))}
+          >
+            <Play size={13} /> {t("downloads.resume")}
+          </button>
+        ) : null}
+        {task.status === "queued" || task.status === "downloading" || task.status === "paused" ? (
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => void act(() => api.downloadQueueCancel(task.id))}
+          >
+            <X size={13} /> {t("downloads.cancel")}
+          </button>
+        ) : (
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => void act(() => api.downloadQueueRemove(task.id))}
+          >
+            <Trash2 size={13} /> {t("downloads.remove")}
+          </button>
+        )}
+      </div>
+    </>
+  );
+
   return (
     <section className="view view-downloads" aria-label={t("downloads.title")}>
       <header className="view-head">
@@ -538,83 +611,136 @@ export function DownloadsView({
             ) : null}
           </div>
         ) : (
-          <ul className="downloads-rows">
-            {tasks.map((task) => {
-              const pct = percent(task);
-              const speed = speeds.get(task.id);
-              return (
-                <li key={task.id} className={`download-row is-${task.status}`}>
-                  <div className="download-row-main">
-                    <span className="download-name" title={task.fileName}>
-                      {task.name}
-                    </span>
-                    <span className={`download-status is-${task.status}`}>
-                      {task.status === "downloading" ? <RefreshCw size={11} className="spin" /> : null}
-                      {t(STATUS_KEY[task.status])}
-                      {task.retries > 0 && task.status === "queued"
-                        ? ` · ${t("downloads.retrySuffix", { count: task.retries })}`
-                        : ""}
-                    </span>
-                    <span className="download-size">
-                      {task.received > 0
-                        ? `${formatBytes(task.received)}${task.total ? ` / ${formatBytes(task.total)}` : ""}`
-                        : ""}
-                      {speed ? ` · ${formatBytes(speed)}/s` : ""}
-                    </span>
-                  </div>
-                  <div className="dl-bar" aria-hidden="true">
-                    <span style={{ width: pct !== null ? `${pct}%` : task.status === "downloading" ? "30%" : "0%" }} />
-                  </div>
-                  {task.error ? (
-                    <div className="download-error">
-                      <span>{task.error}</span>
-                      {/* 401 / Key 失效属于"要去改配置"，重试解决不了：给直达入口。 */}
-                      {onOpenNexusSettings && AUTH_ERROR_RE.test(task.error) ? (
-                        <button className="link-btn" onClick={onOpenNexusSettings}>
-                          {t("downloads.openNexusSettings")}
+          <>
+            {heroTask ? (
+              <article className={`dl-hero is-${heroTask.status}`}>
+                <div className="dl-hero-cover">
+                  <CoverArt
+                    id={heroTask.id}
+                    name={heroTask.name}
+                    category="mod"
+                    coverPath={heroTask.coverUrl ?? undefined}
+                  />
+                </div>
+                <div className="dl-hero-body">
+                  <div className="dl-hero-head">
+                    <div className="dl-hero-info">
+                      <div className="dl-hero-title" title={heroTask.fileName}>
+                        {heroTask.name}
+                      </div>
+                      {renderStatus(heroTask)}
+                    </div>
+                    <div className="dl-hero-side">
+                      <span className="dl-hero-pct">
+                        {heroPct !== null ? `${heroPct}%` : "—"}
+                      </span>
+                      {heroTask.status === "downloading" ||
+                      heroTask.status === "queued" ||
+                      heroTask.status === "paused" ||
+                      heroTask.status === "failed" ? (
+                        <button
+                          type="button"
+                          className="btn btn-sm dl-hero-toggle"
+                          onClick={() =>
+                            void act(() =>
+                              heroTask.status === "paused" || heroTask.status === "failed"
+                                ? api.downloadQueueResume(heroTask.id)
+                                : api.downloadQueuePause(heroTask.id),
+                            )
+                          }
+                        >
+                          {heroTask.status === "paused" || heroTask.status === "failed" ? (
+                            <Play size={13} />
+                          ) : (
+                            <Pause size={13} />
+                          )}
+                          {heroTask.status === "paused" || heroTask.status === "failed"
+                            ? t("downloads.resume")
+                            : t("downloads.pause")}
                         </button>
                       ) : null}
                     </div>
-                  ) : null}
-                  <div className="download-actions">
-                    {task.status === "downloading" || task.status === "queued" ? (
-                      <button
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => void act(() => api.downloadQueuePause(task.id))}
-                      >
-                        <Pause size={13} /> {t("downloads.pause")}
-                      </button>
-                    ) : null}
-                    {task.status === "paused" || task.status === "failed" ? (
-                      <button
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => void act(() => api.downloadQueueResume(task.id))}
-                      >
-                        <Play size={13} /> {t("downloads.resume")}
-                      </button>
-                    ) : null}
-                    {task.status === "queued" ||
-                    task.status === "downloading" ||
-                    task.status === "paused" ? (
-                      <button
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => void act(() => api.downloadQueueCancel(task.id))}
-                      >
-                        <X size={13} /> {t("downloads.cancel")}
-                      </button>
-                    ) : (
-                      <button
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => void act(() => api.downloadQueueRemove(task.id))}
-                      >
-                        <Trash2 size={13} /> {t("downloads.remove")}
-                      </button>
-                    )}
                   </div>
-                </li>
-              );
-            })}
-          </ul>
+                  <div
+                    className={`dl-bar ${heroTask.status === "paused" ? "is-paused" : ""}`}
+                    aria-hidden="true"
+                  >
+                    <span
+                      style={{
+                        width:
+                          heroPct !== null
+                            ? `${heroPct}%`
+                            : heroTask.status === "downloading"
+                              ? "30%"
+                              : "0%",
+                      }}
+                    />
+                  </div>
+                  <div className="dl-hero-metrics">
+                    <div className="dl-metric">
+                      <span className="dl-metric-label">{t("downloads.currentSpeed")}</span>
+                      <strong className="dl-metric-value">{formatBytes(heroSpeed)}/s</strong>
+                    </div>
+                    <div className="dl-metric">
+                      <span className="dl-metric-label">{t("downloads.peakSpeed")}</span>
+                      <strong className="dl-metric-value">{formatBytes(peakSpeed)}/s</strong>
+                    </div>
+                    <div className="dl-metric">
+                      <span className="dl-metric-label">{t("downloads.downloaded")}</span>
+                      <strong className="dl-metric-value">{formatBytes(heroTask.received)}</strong>
+                    </div>
+                  </div>
+                  {/* 主卡顶部已有暂停 / 继续，这里只留取消 / 移除与错误直达入口。 */}
+                  {renderControls(heroTask, false)}
+                </div>
+              </article>
+            ) : null}
+            <div className="dl-wait">
+              <div className="dl-wait-head">
+                <span>{t("downloads.waitingQueue")}</span>
+                <span className="dl-wait-count">{waitTasks.length}</span>
+              </div>
+              {waitTasks.length === 0 ? (
+                <p className="dl-wait-empty">{t("downloads.queueEmpty")}</p>
+              ) : (
+                <ul className="dl-wait-list">
+                  {waitTasks.map((task) => {
+                    const pct = percent(task);
+                    const speed = speeds.get(task.id);
+                    return (
+                      <li key={task.id} className={`download-row dl-wait-item is-${task.status}`}>
+                        <div className="download-row-main">
+                          <span className="download-name" title={task.fileName}>
+                            {task.name}
+                          </span>
+                          {renderStatus(task)}
+                          <span className="download-size">
+                            {task.received > 0
+                              ? `${formatBytes(task.received)}${task.total ? ` / ${formatBytes(task.total)}` : ""}`
+                              : ""}
+                            {speed ? ` · ${formatBytes(speed)}/s` : ""}
+                          </span>
+                        </div>
+                        <div className="dl-bar" aria-hidden="true">
+                          <span
+                            style={{
+                              width:
+                                pct !== null
+                                  ? `${pct}%`
+                                  : task.status === "downloading"
+                                    ? "30%"
+                                    : "0%",
+                            }}
+                          />
+                        </div>
+                        {renderControls(task)}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </>
         )}
       </div>
     </section>

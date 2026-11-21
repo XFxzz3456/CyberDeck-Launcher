@@ -928,6 +928,8 @@ export interface DownloadTask {
   modId: number;
   fileId: number;
   name: string;
+  /** 模组封面（后端 `cover_url`，camelCase）；null = 没有图，用生成封面兜底。 */
+  coverUrl: string | null;
   fileName: string;
   status: DownloadTaskStatus;
   received: number;

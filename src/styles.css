@@ -15394,6 +15394,200 @@ body::before {
   }
 }
 
+/* 下载中心主卡（大卡片式）：当前任务占画面重心，封面 + 名字 + 状态 + 大百分比。
+   其余任务收进下面的「等待下载队列」，主卡和队列的层级靠底色 / 边框拉开。 */
+.dl-hero {
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: linear-gradient(
+    118deg,
+    color-mix(in srgb, var(--accent) 7%, var(--panel)) 0%,
+    var(--panel) 42%
+  );
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent),
+    0 10px 30px rgba(0, 0, 0, 0.28);
+}
+.dl-hero-cover {
+  position: relative;
+  flex: 0 0 200px;
+  width: 200px;
+  height: 150px;
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.dl-hero-cover .cover-art {
+  border-radius: inherit;
+}
+.dl-hero-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.dl-hero-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dl-hero-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.dl-hero-title {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: var(--fw-title);
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dl-hero-side {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.dl-hero-pct {
+  color: var(--accent-text);
+  font-family: var(--mono);
+  font-size: 30px;
+  font-weight: var(--fw-display);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.dl-hero-toggle {
+  white-space: nowrap;
+}
+.dl-hero-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.dl-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+.dl-metric-label {
+  color: var(--muted-2);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.5px;
+}
+.dl-metric-value {
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: var(--fw-title);
+  font-variant-numeric: tabular-nums;
+}
+.dl-hero .download-actions {
+  margin-top: 2px;
+}
+.dl-hero.is-paused .dl-hero-pct,
+.dl-hero.is-failed .dl-hero-pct {
+  color: var(--muted);
+  text-shadow: none;
+}
+
+/* 等待下载队列：其余任务收成紧凑行，不跟主卡抢视觉。 */
+.dl-wait {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.dl-wait-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+.dl-wait-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--line-soft);
+  border-radius: 9px;
+  color: var(--accent-text);
+  font-weight: var(--fw-badge);
+}
+.dl-wait-empty {
+  margin: 4px 0 0;
+  color: var(--muted-2);
+  font-size: 12px;
+}
+.dl-wait-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dl-wait-item {
+  padding: 10px 4px;
+}
+.dl-wait-item .download-name {
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .dl-hero {
+    gap: 12px;
+    padding: 12px;
+  }
+  .dl-hero-cover {
+    flex-basis: 104px;
+    width: 104px;
+    height: 132px;
+  }
+  .dl-hero-title {
+    font-size: 15px;
+  }
+  .dl-hero-pct {
+    font-size: 24px;
+  }
+  .dl-hero-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 480px) {
+  .dl-hero {
+    flex-direction: column;
+  }
+  .dl-hero-cover {
+    flex-basis: auto;
+    width: 100%;
+    height: 150px;
+  }
+  .dl-hero-metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* 侧栏固定工具区（deepseek 任务·模块三）：与 .sidebar-nav 同构但独立 class，
    避免混进「主操作区」的导航层级断言。 */
 .sidebar-tools-nav {

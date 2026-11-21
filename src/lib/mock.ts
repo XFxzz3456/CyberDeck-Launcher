@@ -2319,6 +2319,7 @@ export const mockApi = {
       modId,
       fileId,
       name: name ?? `Nexus Mod ${modId}`,
+      coverUrl: null,
       fileName: `nexus-${modId}-${fileId}.zip`,
       status: "queued",
       received: 0,
