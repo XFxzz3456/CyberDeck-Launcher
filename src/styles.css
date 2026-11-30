@@ -18952,17 +18952,17 @@ body::before {
 :root[data-theme="arasaka2077"] .app-shell::before {
   content: "";
   position: absolute;
-  top: 54%;
-  left: 60%;
-  width: min(78vw, 1080px);
-  height: min(46vw, 640px);
+  top: 50%;
+  left: 56%;
+  width: min(74vw, 1020px);
+  height: min(47vw, 646px);
   transform: translate(-50%, -50%);
   z-index: 0;
   pointer-events: none;
   background: var(--accent);
-  opacity: 0.42;
-  -webkit-mask-image: url("/theme-assets/arasaka-crest.png");
-  mask-image: url("/theme-assets/arasaka-crest.png");
+  opacity: 0.22;
+  -webkit-mask-image: url("/theme-assets/arasaka-watermark.svg");
+  mask-image: url("/theme-assets/arasaka-watermark.svg");
   -webkit-mask-size: contain;
   mask-size: contain;
   -webkit-mask-repeat: no-repeat;
@@ -19225,4 +19225,65 @@ body::before {
 
 :root[data-theme="arasaka2077"] .panel-toggle:active {
   transform: scale(0.92);
+}
+
+/* ARASAKA 2077 品牌区：白色矢量 logo + ARASAKA 大字 + 细小补充文字 */
+:root[data-theme="arasaka2077"] .sidebar-logo {
+  gap: 8px;
+}
+
+:root[data-theme="arasaka2077"] .logo-mark {
+  width: 34px;
+  height: 34px;
+  flex-basis: 34px;
+  background: transparent;
+  box-shadow: none;
+  clip-path: none;
+}
+
+:root[data-theme="arasaka2077"] .logo-mark::before {
+  inset: 2px;
+  background: #fff;
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.28));
+}
+
+:root[data-theme="arasaka2077"] .logo-copy strong {
+  font-size: 14px;
+  letter-spacing: 3px;
+  color: #fff;
+  text-shadow: 0 0 10px rgba(255, 255, 255, 0.18);
+}
+
+:root[data-theme="arasaka2077"] .logo-copy span {
+  font-size: 8px;
+  letter-spacing: 1.4px;
+  color: var(--accent-soft);
+}
+
+:root[data-theme="arasaka2077"] .logo-sys {
+  font-size: 7.5px;
+  letter-spacing: 0.6px;
+  color: var(--muted-2);
+}
+
+/* 品牌文案按主题替换：隐藏原文，用伪元素显示 ARASAKA 终端标识 */
+:root[data-theme="arasaka2077"] .logo-copy strong,
+:root[data-theme="arasaka2077"] .logo-copy span,
+:root[data-theme="arasaka2077"] .logo-sys {
+  font-size: 0;
+}
+
+:root[data-theme="arasaka2077"] .logo-copy strong::before {
+  content: "ARASAKA";
+  font-size: 14px;
+}
+
+:root[data-theme="arasaka2077"] .logo-copy span::before {
+  content: "CYBERDECK // LAUNCHER";
+  font-size: 8px;
+}
+
+:root[data-theme="arasaka2077"] .logo-sys::before {
+  content: "netwatch // link stable";
+  font-size: 7.5px;
 }

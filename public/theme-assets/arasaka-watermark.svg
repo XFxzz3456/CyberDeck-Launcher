@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" fill="none">
+  <!-- 荒坂终端水印：纯矢量，无位图噪点。白色形状供 CSS mask 染色。 -->
+  <!-- 外双环 -->
+  <circle cx="600" cy="265" r="215" stroke="#000" stroke-width="7"/>
+  <circle cx="600" cy="265" r="196" stroke="#000" stroke-width="2.5"/>
+  <!-- 三叶花冠 -->
+  <circle cx="600" cy="172" r="72" fill="#000"/>
+  <circle cx="512" cy="258" r="72" fill="#000"/>
+  <circle cx="688" cy="258" r="72" fill="#000"/>
+  <!-- 汇聚竖柄与横档 -->
+  <path d="M600 245 V430" stroke="#000" stroke-width="20"/>
+  <path d="M556 322 H644" stroke="#000" stroke-width="15"/>
+  <path d="M548 226 L584 286 M652 226 L616 286" stroke="#000" stroke-width="13"/>
+  <!-- 中心嵌条 -->
+  <rect x="588" y="356" width="24" height="74" fill="#000"/>
+  <!-- ARASAKA 字标 -->
+  <text x="600" y="682" text-anchor="middle" font-family="Arial, Helvetica, sans-serif"
+        font-size="148" font-weight="bold" letter-spacing="14" fill="#000">ARASAKA</text>
+</svg>
