@@ -508,7 +508,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\real-env-check.ps1 -
 - Nexus API 不提供全文搜索。发现页的搜索框只过滤当前已加载列表；要完整检索请打开 Nexus 网站。
 - Nexus API 只向 Premium 账号签发下载链接。免费账号的「下载并导入」按钮会禁用并提示。
 - REDmod 的 `-modded` 参数已自动处理；但某些 REDmod 还需要作者自己的启动参数，启动器不会猜。
-- 文件冲突检测是“目标相对路径”级别，不解析 archive 内部资源冲突。
+- 文件冲突检测默认是“目标相对路径”级别。诊断页可按需「扫描归档内部冲突」：用 WolvenKit CLI 解包暂存母本比对内部资源；该工具需自行安装，不随启动器分发。
 - 游戏更新后框架兼容性只做版本变化提示，不联网查询框架兼容表。
 - 原生 `modlist.txt` 的接管是显式操作；没有同名冲突时保持 ASCII 顺序最稳。
 - AI 诊断需要网络与自己服务商的 API Key（任何兼容 OpenAI 协议的端点）；它只给建议，不会自动修改模组或游戏文件。

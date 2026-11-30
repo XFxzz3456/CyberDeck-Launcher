@@ -15,6 +15,7 @@ mod multipart;
 mod backup;
 mod pack;
 mod category;
+mod archive_index;
 mod collection;
 mod compat;
 mod config_pack;
@@ -4111,6 +4112,11 @@ fn get_diagnostics(store: State<'_, Store>) -> AppResult<DiagnosticsReport> {
 }
 
 #[tauri::command]
+fn scan_archive_conflicts(store: State<'_, Store>) -> AppResult<archive_index::ArchiveScanResult> {
+    archive_index::scan(&store)
+}
+
+#[tauri::command]
 fn create_backup(store: State<'_, Store>) -> AppResult<BackupInfo> {
     let mut data = store.data.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let game = current_game(&data)?;
@@ -5212,6 +5218,7 @@ pub fn run() {
             list_logs,
             read_log_tail,
             get_diagnostics,
+            scan_archive_conflicts,
             create_backup,
             restore_original,
             inspect_launch,

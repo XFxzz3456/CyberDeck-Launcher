@@ -612,6 +612,18 @@ export interface DependencyReport {
   checkedMods: number;
 }
 
+/** 归档内部资源冲突（按需扫描，WolvenKit CLI 解包暂存母本后比对）。 */
+export interface ArchiveConflictScan {
+  scanned: number;
+  skipped: number;
+  conflicts: Array<{
+    resource: string;
+    modIds: string[];
+    modNames: string[];
+  }>;
+  warnings: string[];
+}
+
 export interface DiagnosticsReport {
   generatedAt: string;
   game: GameInfo | null;

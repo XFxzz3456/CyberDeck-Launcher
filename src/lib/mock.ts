@@ -40,6 +40,7 @@ import type {
   DeployReport,
   DiagnosticIssue,
   DependencyReport,
+  ArchiveConflictScan,
   DiagnosticsReport,
   FrameworkStatus,
   GameInfo,
@@ -1999,6 +2000,11 @@ export const mockApi = {
   async getDiagnostics(): Promise<DiagnosticsReport> {
     await sleep(520);
     return diagnosticsOf(loadDb());
+  },
+
+  async scanArchiveConflicts(): Promise<ArchiveConflictScan> {
+    await sleep(300);
+    return { scanned: 0, skipped: 0, conflicts: [], warnings: [] };
   },
 
   async createBackup(): Promise<BackupInfo> {

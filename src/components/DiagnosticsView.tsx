@@ -14,6 +14,7 @@ import {
   Gauge,
   HardDrive,
   Info,
+  PackageSearch,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
@@ -21,7 +22,13 @@ import {
   Stethoscope,
   Terminal,
 } from "lucide-react";
-import type { DiagnosticIssue, DiagnosticsReport, EnvDiagnosis, Settings } from "../types";
+import type {
+  ArchiveConflictScan,
+  DiagnosticIssue,
+  DiagnosticsReport,
+  EnvDiagnosis,
+  Settings,
+} from "../types";
 import type { View } from "./Sidebar";
 import {
   clearAllDependencyIgnores,
@@ -123,6 +130,19 @@ export function DiagnosticsView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [report?.generatedAt]);
 
+  const [archiveScan, setArchiveScan] = useState<ArchiveConflictScan | null>(null);
+  const [archiveScanning, setArchiveScanning] = useState(false);
+  const runArchiveScan = async () => {
+    setArchiveScanning(true);
+    try {
+      setArchiveScan(await api.scanArchiveConflicts());
+    } catch (error) {
+      onError(error, t("diagnostics.archiveScanFailed"));
+    } finally {
+      setArchiveScanning(false);
+    }
+  };
+
   const runHeal = async () => {
     setConfirmHeal(false);
     setHealing(true);
@@ -210,12 +230,44 @@ export function DiagnosticsView({
           <span className="scan-time">
             <Clock size={13} /> {relativeTime(report.generatedAt)}
           </span>
+          <button
+            className="btn btn-ghost"
+            onClick={() => void runArchiveScan()}
+            disabled={archiveScanning}
+            title={t("diagnostics.archiveScanHint")}
+          >
+            {archiveScanning ? <Spinner size={15} /> : <PackageSearch size={15} />}
+            {t("diagnostics.archiveScan")}
+          </button>
           <button className="btn btn-primary" onClick={onRefresh} disabled={loading}>
             {loading ? <Spinner size={15} /> : <RefreshCw size={15} />}
             {t("diagnostics.rescan")}
           </button>
         </div>
       </header>
+      {archiveScan ? (
+        <div className="archive-scan-result">
+          <strong>
+            {t("diagnostics.archiveScanSummary", {
+              scanned: archiveScan.scanned,
+              skipped: archiveScan.skipped,
+              count: archiveScan.conflicts.length,
+            })}
+          </strong>
+          {archiveScan.conflicts.length > 0 ? (
+            <ul>
+              {archiveScan.conflicts.slice(0, 12).map((conflict) => (
+                <li key={conflict.resource} title={conflict.modNames.join(" / ")}>
+                  <code>{conflict.resource}</code> · {conflict.modNames.join(" / ")}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {archiveScan.warnings.map((warning) => (
+            <p className="archive-scan-warning" key={warning}>{warning}</p>
+          ))}
+        </div>
+      ) : null}
 
       <div className={`diagnostic-summary summary-${report.summaryLevel}`}>
         <div className="summary-icon">

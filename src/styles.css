@@ -3475,6 +3475,40 @@ pre {
 
 /* 诊断结论卡（r32 重构）：大图标 + 两行文案 + 极简统计，圆角卡片；
    浅色主题下靠 color-mix 与 --panel 混色，不会发灰。 */
+.archive-scan-result {
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  font-size: 11px;
+}
+
+.archive-scan-result strong {
+  color: var(--accent-text);
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+.archive-scan-result ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--text);
+}
+
+.archive-scan-result li {
+  padding: 2px 0;
+}
+
+.archive-scan-result code {
+  color: var(--accent-text);
+}
+
+.archive-scan-warning {
+  margin: 6px 0 0;
+  color: var(--warning-text, #ffb454);
+}
+
 .diagnostic-summary {
   display: flex;
   align-items: center;

@@ -28,6 +28,7 @@ import type {
   BackupInfo,
   ConflictInfo,
   DeployReport,
+  ArchiveConflictScan,
   DiagnosticsReport,
   DeepScanRef,
   DeepScanReport,
@@ -1048,6 +1049,13 @@ export const api = {
   async getDiagnostics(): Promise<DiagnosticsReport> {
     if (!isTauri) return mockApi.getDiagnostics();
     return call<DiagnosticsReport>("get_diagnostics");
+  },
+
+  async scanArchiveConflicts(): Promise<ArchiveConflictScan> {
+    if (!isTauri) {
+      return { scanned: 0, skipped: 0, conflicts: [], warnings: ["演示模式不扫描归档。"] };
+    }
+    return call<ArchiveConflictScan>("scan_archive_conflicts");
   },
 
   async createBackup(): Promise<BackupInfo> {

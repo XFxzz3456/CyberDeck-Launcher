@@ -939,6 +939,10 @@ export const zhCN = {
     appliedOk: "已按快照回滚环境（当前环境已自动备份）",
   },
   diagnostics: {
+    archiveScan: "扫描归档内部冲突",
+    archiveScanHint: "按需解包暂存母本比对内部资源，需要 WolvenKit CLI；不写入游戏目录。",
+    archiveScanSummary: "已解包 {scanned} 个归档（跳过 {skipped}），发现 {count} 处内部资源冲突",
+    archiveScanFailed: "归档内部冲突扫描失败",
     backupTitle: "备份与回滚",
     checkedFiles: "检查文件",
     checkedMods: "检查模组",
