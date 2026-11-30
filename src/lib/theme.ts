@@ -15,7 +15,7 @@ import type { MessageKey } from "../i18n";
  *   data-theme-transition  切换过渡窗口，300ms 后自动摘掉
  */
 
-export type StyleTheme = "ncpd" | "netrunner" | "arasaka" | "arasaka2077" | "militech" | "modern";
+export type StyleTheme = "ncpd" | "netrunner" | "arasaka2077" | "militech" | "modern";
 export type ColorMode = "light" | "dark" | "system";
 export type ResolvedMode = "light" | "dark";
 
@@ -26,7 +26,6 @@ export const LEGACY_PREFERENCES_KEY = "ncl.ui.preferences.v1";
 export const STYLE_THEME_IDS: readonly StyleTheme[] = [
   "ncpd",
   "netrunner",
-  "arasaka",
   "arasaka2077",
   "militech",
   "modern",
@@ -51,7 +50,6 @@ export function themeFamily(styleTheme: StyleTheme): StyleFamily {
 /** 赛博风预设的展示顺序：经典黄黑 → 荒坂暗红 → 冰蓝黑客 → 军用橄榄绿。 */
 export const CYBER_PRESET_ORDER: readonly StyleTheme[] = [
   "ncpd",
-  "arasaka",
   "arasaka2077",
   "netrunner",
   "militech",
@@ -87,14 +85,6 @@ export const STYLE_PRESETS: StylePreset[] = [
     detailKey: "theme.presets.netrunner.detail",
     swatch: ["#31e6ff", "#03080d"],
     thumb: "/theme-thumbs/netrunner.png",
-  },
-  {
-    id: "arasaka",
-    name: "ARASAKA",
-    labelKey: "theme.presets.arasaka.label",
-    detailKey: "theme.presets.arasaka.detail",
-    swatch: ["#ff4058", "#0b0507"],
-    thumb: "/theme-thumbs/arasaka.png",
   },
   {
     id: "arasaka2077",
@@ -134,7 +124,7 @@ interface ThemeState {
 const LEGACY_THEME_MAP: Record<string, { styleTheme: StyleTheme; colorMode: ColorMode }> = {
   ncpd: { styleTheme: "ncpd", colorMode: "dark" },
   netrunner: { styleTheme: "netrunner", colorMode: "dark" },
-  arasaka: { styleTheme: "arasaka", colorMode: "dark" },
+  arasaka: { styleTheme: "arasaka2077", colorMode: "dark" },
   militech: { styleTheme: "militech", colorMode: "dark" },
   mono: { styleTheme: "modern", colorMode: "dark" },
   modern: { styleTheme: "modern", colorMode: "dark" },

@@ -3099,7 +3099,7 @@ function AppShell() {
       data-glass={
         preferences.theme === "modern" ||
         (Boolean(backgroundData.dataUrl) &&
-          !["ncpd", "netrunner", "arasaka", "militech"].includes(preferences.theme))
+          !["ncpd", "netrunner", "arasaka2077", "militech"].includes(preferences.theme))
           ? "on"
           : "off"
       }

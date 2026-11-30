@@ -98,42 +98,7 @@
   --shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
 }
 
-:root[data-theme="arasaka"] {
-  --bg: #0b0507;
-  --bg-rgb: 11, 5, 7;
-  --bg-2: #12070a;
-  --panel: #16090d;
-  --panel-2: #1c0b11;
-  --panel-3: #230e15;
-  --line: #2d151b;
-  --line-soft: #1e0c11;
-  --line-hot: #4a1f28; --corner-opacity: 0.45;
-  --text: #f8e9ec;
-  --text-2: #d2b4ba;
-  --muted: #b08b95;
-  --muted-2: #8a626c;
-  --accent: #ff4058;
-  --accent-rgb: 255, 64, 88;
-  --accent-soft: #ff8da0;
-  --accent-hover: #ff687d;
-  --accent-ink: #120306;
-  --accent-ink-rgb: 18, 3, 6;
-  --cover-a: #ff4058;
-  --cover-b: #ffd9d2;
-  --cover-c: #7a2430;
-  --cover-ink: #120306;
-  --cyan: #ff8a9b;
-  --red: #ff4058;
-  --green: #7dffb0;
-  --orange: #ffb454;
-  --ok: #7dffb0;
-  --ok-rgb: 125, 255, 176;
-  --warn: #ffb454;
-  --warn-rgb: 255, 180, 84;
-  --danger: #ff1f3d;
-  --danger-rgb: 255, 31, 61;
-  --shadow: 0 20px 60px rgba(0, 0, 0, 0.58);
-}
+
 
 :root[data-theme="militech"] {
   --bg: #080b08;
@@ -270,13 +235,7 @@
 }
 
 /* ARASAKA — 精密克制：细标记、短装饰、中等切角 */
-:root[data-theme="arasaka"] {
-  --btn-cut: 7px;
-  --nav-mark-width: 2px;
-  --nav-mark-glow: none;
-  --panel-rule-width: 46px;
-  --panel-rule-opacity: 0.42;
-}
+
 
 /* NCPD — 档案规整：直角、加粗标记、通栏细线 */
 :root[data-theme="ncpd"] {
@@ -317,8 +276,7 @@
 /* ════════════════════════════════════════════════════════════════════
    ARASAKA 2077 — 游戏内荒坂终端质感（独立主题，不动既有荒坂暗红）
    参考：深红黑底 + 低饱和暗红细线 + 中央巨型荒坂徽章水印 + 精密仪表排布。
-   与 arasaka 的区别：主题色偏砖红/铁锈红而非霓虹粉红，水印是主要视觉，
-   发光克制、对比靠面板层级与切角结构。
+   砖红/铁锈红配色 + 中央徽章水印，发光克制、对比靠面板层级与切角结构。
    ════════════════════════════════════════════════════════════════════ */
 :root[data-theme="arasaka2077"] {
   color-scheme: dark;

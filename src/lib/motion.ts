@@ -66,12 +66,12 @@ export const springIndicator: Transition = {
 /* ── 主题差异化：机械感 vs 柔和 ──────────────────────────────────────── */
 
 /**
- * 「干净」的两套风格用柔和族；赛博家族（ncpd / netrunner / arasaka /
+ * 「干净」的两套风格用柔和族；赛博家族（ncpd / netrunner / arasaka2077 /
  * militech / cyberpunk）用机械族——stiffness 400 + damping 20，阻尼比约 0.53，
  * 收尾有极轻微过冲（3px 抬升上不到 0.5px），读起来是「咔哒一下到位」，
  * 而不是橡皮筋。modern / mono 保持柔和，它们的排版语言本来就没有机械感。
  */
-const MECHANICAL_STYLES = new Set(["cyberpunk", "ncpd", "netrunner", "arasaka", "militech"]);
+const MECHANICAL_STYLES = new Set(["cyberpunk", "ncpd", "netrunner", "arasaka2077", "militech"]);
 
 const mechanicalSpring: Transition = {
   type: "spring",

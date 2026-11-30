@@ -14585,10 +14585,9 @@ body::before {
   backdrop-filter: blur(8px) brightness(0.6);
 }
 
-/* 赛博朋克系主题：在最上层再叠一层极淡的主题色（NCPD 黄 / ARASAKA 红等）。 */
+/* 赛博朋克系主题：在最上层再叠一层极淡的主题色（NCPD 黄 / NETRUNNER 青等）。 */
 :root[data-style="ncpd"] .eula-backdrop,
 :root[data-style="netrunner"] .eula-backdrop,
-:root[data-style="arasaka"] .eula-backdrop,
 :root[data-style="militech"] .eula-backdrop {
   background: rgba(var(--accent-rgb), 0.07);
 }
