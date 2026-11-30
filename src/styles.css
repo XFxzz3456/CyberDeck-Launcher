@@ -19019,3 +19019,97 @@ body::before {
 :root[data-theme="arasaka2077"] body::after {
   opacity: var(--scanline-opacity);
 }
+
+/* ══ ARASAKA 2077 · 荧光蓝撞色层 ══
+   暗红主体 + 黑客荧光蓝高亮：侧栏选中、输入聚焦、状态点、按钮图标。
+   蓝色只点关键交互位置，不铺大面积，保持荒坂终端的冷压迫感。 */
+
+/* 侧栏选中：荧光蓝描边 + 蓝色辉光，替代原来的红色标 */
+:root[data-theme="arasaka2077"] .nav-item.active {
+  border-left-color: var(--neon-blue);
+  background: linear-gradient(90deg, rgba(var(--neon-blue-rgb), 0.12), rgba(var(--neon-blue-rgb), 0.02));
+  box-shadow: inset 3px 0 0 var(--neon-blue), 0 0 14px rgba(var(--neon-blue-rgb), 0.18);
+}
+
+:root[data-theme="arasaka2077"] .nav-item.active::before {
+  background: var(--neon-blue);
+  box-shadow: 0 0 8px var(--neon-blue);
+}
+
+/* 导航计数徽标：蓝字蓝框 */
+:root[data-theme="arasaka2077"] .nav-item .badge,
+:root[data-theme="arasaka2077"] .nav-count {
+  color: var(--neon-blue);
+  border-color: rgba(var(--neon-blue-rgb), 0.5);
+}
+
+/* 输入聚焦：荧光蓝边框 + 外发光 */
+:root[data-theme="arasaka2077"] .settings-field input:focus,
+:root[data-theme="arasaka2077"] .ai-field input:focus,
+:root[data-theme="arasaka2077"] .nexus-key-row input:focus,
+:root[data-theme="arasaka2077"] .setting-input:focus,
+:root[data-theme="arasaka2077"] .content input:not([type="checkbox"]):not([type="radio"]):focus,
+:root[data-theme="arasaka2077"] .content textarea:focus,
+:root[data-theme="arasaka2077"] .content select:focus {
+  border-color: var(--neon-blue);
+  box-shadow: 0 0 0 1px rgba(var(--neon-blue-rgb), 0.3), 0 0 12px rgba(var(--neon-blue-rgb), 0.22);
+}
+
+/* 状态点：蓝色脉冲 */
+:root[data-theme="arasaka2077"] .status-dot.ok,
+:root[data-theme="arasaka2077"] .launch-status-dot {
+  background: var(--neon-blue);
+  box-shadow: 0 0 8px rgba(var(--neon-blue-rgb), 0.7);
+}
+
+/* 主按钮图标：蓝色高亮 */
+:root[data-theme="arasaka2077"] .btn-primary svg {
+  color: var(--neon-blue);
+  filter: drop-shadow(0 0 4px rgba(var(--neon-blue-rgb), 0.55));
+}
+
+/* 面板四角 L 型装饰线（上左 + 下右），十字感 */
+:root[data-theme="arasaka2077"] .panel::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 26px;
+  height: 26px;
+  pointer-events: none;
+  border-right: 2px solid rgba(var(--accent-rgb), 0.55);
+  border-bottom: 2px solid rgba(var(--accent-rgb), 0.55);
+}
+
+/* 红色辉光：标题与关键强调字 */
+:root[data-theme="arasaka2077"] .page-head h1,
+:root[data-theme="arasaka2077"] .panel-head h2 {
+  text-shadow: 0 0 14px rgba(var(--accent-rgb), 0.35);
+}
+
+/* 暗红细密网格：在已有 grid 层上叠更密的红色线（不覆盖原纹理） */
+:root[data-theme="arasaka2077"] .app-body {
+  background-image:
+    linear-gradient(rgba(var(--accent-rgb), 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--accent-rgb), 0.045) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* 底部 STATS 区：红白相间分段斑马纹（替代单色进度） */
+:root[data-theme="arasaka2077"] .sidebar .game-link-card,
+:root[data-theme="arasaka2077"] .sidebar .stats {
+  border-bottom-color: rgba(var(--accent-rgb), 0.45);
+}
+
+/* 配额条：红白相间分段斑马纹（荒坂终端的压迫感数据条） */
+:root[data-theme="arasaka2077"] .storage-bar {
+  height: 6px;
+  background: repeating-linear-gradient(90deg,
+    rgba(var(--accent-rgb), 0.12) 0 6px, transparent 6px 12px);
+}
+
+:root[data-theme="arasaka2077"] .storage-bar i {
+  background: repeating-linear-gradient(90deg,
+    var(--accent) 0 7px, #fff 7px 10px, var(--accent) 10px 17px);
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.6);
+}

@@ -322,32 +322,35 @@
    ════════════════════════════════════════════════════════════════════ */
 :root[data-theme="arasaka2077"] {
   color-scheme: dark;
-  --bg: #0d0708;
-  --bg-rgb: 13, 7, 8;
-  --bg-2: #110809;
+  --bg: #0a0505;
+  --bg-rgb: 10, 5, 5;
+  --bg-2: #0e0607;
   /* 面板半透明：让中央荒坂徽章水印能透过卡片显出来（参照游戏终端）。 */
-  --panel: rgba(23, 12, 14, 0.82);
-  --panel-2: rgba(29, 15, 17, 0.86);
-  --panel-3: rgba(36, 19, 22, 0.9);
-  --line: #401d20;
-  --line-soft: #2a1215;
-  --line-hot: #6b2b2d;
+  --panel: rgba(20, 9, 11, 0.82);
+  --panel-2: rgba(26, 12, 14, 0.86);
+  --panel-3: rgba(33, 16, 19, 0.9);
+  --line: #4a0f18;
+  --line-soft: #2c0a10;
+  --line-hot: #7a1524;
   --text: #f2e4e2;
   --text-2: #d0b6b3;
   --muted: #a98a87;
   --muted-2: #816865;
-  --accent: #e0483c;
-  --accent-rgb: 224, 72, 60;
-  --accent-soft: #f0685a;
-  --accent-hover: #ff7a6b;
-  --accent-ink: #160607;
-  --accent-ink-rgb: 22, 6, 7;
-  --cover-a: #e0483c;
-  --cover-b: #c9a09a;
-  --cover-c: #6d2420;
-  --cover-ink: #160607;
-  --cyan: #d98a82;
-  --red: #e0483c;
+  --accent: #ff003c;
+  --accent-rgb: 255, 0, 60;
+  --accent-soft: #ff4d75;
+  --accent-hover: #ff2a5c;
+  --accent-ink: #160406;
+  --accent-ink-rgb: 22, 4, 6;
+  /* 黑客荧光蓝：与暗红撞色的核心高亮，侧栏选中 / 输入聚焦 / 状态点用它。 */
+  --neon-blue: #00f0ff;
+  --neon-blue-rgb: 0, 240, 255;
+  --cover-a: #ff003c;
+  --cover-b: #00f0ff;
+  --cover-c: #6d1420;
+  --cover-ink: #160406;
+  --cyan: #00f0ff;
+  --red: #ff003c;
   --green: #7fd6a0;
   --orange: #e0a24b;
   --ok: #7fd6a0;
