@@ -11840,7 +11840,7 @@ body::before {
 }
 
 .panel-toggle svg {
-  transition: transform 0.2s ease;
+  transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .panel.is-collapsed .panel-toggle svg {
@@ -11853,7 +11853,7 @@ body::before {
 .panel-collapsible {
   display: grid;
   grid-template-rows: auto 1fr;
-  transition: grid-template-rows 0.24s ease;
+  transition: grid-template-rows 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .panel-collapsible.is-collapsed {
@@ -11866,9 +11866,9 @@ body::before {
   min-height: 0;
   overflow: hidden;
   transition:
-    opacity 0.22s ease,
-    padding-top 0.24s ease,
-    padding-bottom 0.24s ease;
+    opacity 0.30s cubic-bezier(0.22, 1, 0.36, 1),
+    padding-top 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    padding-bottom 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* 收起时必须把 padding / border 也归零：`min-height:0` 只管内容盒，管不到
@@ -19136,11 +19136,11 @@ body::before {
 :root[data-theme="arasaka2077"] .logo-mark::before {
   content: "";
   position: absolute;
-  inset: 6px;
+  inset: 9px;
   background: var(--accent);
-  -webkit-mask: url("/theme-assets/arasaka-logo.png") center / contain no-repeat;
-  mask: url("/theme-assets/arasaka-logo.png") center / contain no-repeat;
-  filter: drop-shadow(0 0 5px rgba(var(--accent-rgb), 0.45));
+  -webkit-mask: url("/theme-assets/arasaka-logo.svg") center / contain no-repeat;
+  mask: url("/theme-assets/arasaka-logo.svg") center / contain no-repeat;
+  filter: drop-shadow(0 0 4px rgba(var(--accent-rgb), 0.35));
 }
 
 /* 2) 侧栏导航项：未选中也给红色切角细框 + 四角装饰 */
@@ -19204,4 +19204,25 @@ body::before {
   pointer-events: none;
   background: repeating-linear-gradient(180deg,
     rgba(var(--neon-blue-rgb), 0.35) 0 1px, transparent 1px 9px);
+}
+
+/* 主操作按钮：比边框红亮一档（补充图的「在 N 网浏览」按钮质感） */
+:root[data-theme="arasaka2077"] .btn-primary {
+  background: linear-gradient(180deg, #b8504a, #9e3f3a);
+  border-color: #c96a63;
+  box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+:root[data-theme="arasaka2077"] .btn-primary:hover {
+  background: linear-gradient(180deg, #c85c55, #ad4943);
+  box-shadow: 0 0 20px rgba(var(--accent-rgb), 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+
+:root[data-theme="arasaka2077"] .panel-toggle {
+  transition: color 0.24s ease, border-color 0.24s ease, background 0.24s ease, transform 0.24s ease;
+}
+
+:root[data-theme="arasaka2077"] .panel-toggle:active {
+  transform: scale(0.92);
 }

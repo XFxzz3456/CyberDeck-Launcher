@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- 荒坂徽章：三叶花冠 + 汇聚竖柄，纯矢量路径，无位图噪点 -->
+  <circle cx="32" cy="19" r="9" fill="#000"/>
+  <circle cx="17" cy="30" r="9" fill="#000"/>
+  <circle cx="47" cy="30" r="9" fill="#000"/>
+  <path d="M32 28 L32 52" stroke="#000" stroke-width="5" stroke-linecap="butt"/>
+  <path d="M26 36 L38 36" stroke="#000" stroke-width="4" stroke-linecap="butt"/>
+  <path d="M22 24 L29 32 M42 24 L35 32" stroke="#000" stroke-width="4" stroke-linecap="butt"/>
+</svg>
