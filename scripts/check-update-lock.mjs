@@ -14,7 +14,7 @@ await page.addInitScript(() => {
   localStorage.setItem(
     "ncl.ui.preferences.v1",
     JSON.stringify({
-      theme: "arasaka",
+      theme: "ncpd",
       useCustomAccent: false,
       accent: "#ff4058",
       scale: 1,

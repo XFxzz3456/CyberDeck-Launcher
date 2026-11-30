@@ -54,7 +54,7 @@ try {
   await page.addInitScript(() => {
     localStorage.setItem("ncl.ui.eulaAccepted.v1", "true");
     localStorage.setItem("ncl.ui.preferences.v1", JSON.stringify({
-      theme: "arasaka", useCustomAccent: false, accent: "#ff4058",
+      theme: "ncpd", useCustomAccent: false, accent: "#ff4058",
       scale: 1, sidebarCollapsed: false, animations: false, splash: false,
     }));
     const calls = [];

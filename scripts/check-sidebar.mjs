@@ -31,7 +31,7 @@ async function open(width, height, options = {}) {
       localStorage.setItem(
         "ncl.ui.preferences.v1",
         JSON.stringify({
-          theme: "arasaka",
+          theme: "ncpd",
           useCustomAccent: false,
           accent: "#ff4058",
           scale: initialScale,

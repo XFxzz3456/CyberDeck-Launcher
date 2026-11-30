@@ -65,7 +65,7 @@ await page.addInitScript((stagingDir) => {
   };
   localStorage.setItem(
     "ncl.ui.preferences.v1",
-    JSON.stringify({ theme: "arasaka", useCustomAccent: false, accent: "#ff4058", scale: 1, sidebarCollapsed: false }),
+    JSON.stringify({ theme: "ncpd", useCustomAccent: false, accent: "#ff4058", scale: 1, sidebarCollapsed: false }),
   );
   localStorage.setItem(
     "cyberdeck-launcher-demo-state-v1",

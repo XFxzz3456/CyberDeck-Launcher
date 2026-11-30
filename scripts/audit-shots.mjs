@@ -13,7 +13,7 @@ fs.mkdirSync(out, { recursive: true });
 const THEMES = [
   { id: "ncpd", accent: "#fcee0a" },
   { id: "netrunner", accent: "#31e6ff" },
-  { id: "arasaka", accent: "#ff4058" },
+  { id: "arasaka2077", accent: "#8a3632" },
   { id: "militech", accent: "#b7f04b" },
 ];
 
@@ -84,7 +84,7 @@ for (const theme of THEMES) {
   const context = await browser.newContext({ viewport: { width: 1024, height: 768 } });
   await context.addInitScript(() => {
     localStorage.clear();
-    localStorage.setItem("ncl.ui.preferences.v1", JSON.stringify({ theme: "arasaka", useCustomAccent: false, accent: "#ff4058", scale: 1, sidebarCollapsed: false }));
+    localStorage.setItem("ncl.ui.preferences.v1", JSON.stringify({ theme: "ncpd", useCustomAccent: false, accent: "#ff4058", scale: 1, sidebarCollapsed: false }));
   });
   const page = await context.newPage();
   page.on("pageerror", (e) => errors.push(`narrow: ${e.message}`));
@@ -100,14 +100,14 @@ for (const theme of THEMES) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await context.addInitScript(() => {
     localStorage.clear();
-    localStorage.setItem("ncl.ui.preferences.v1", JSON.stringify({ theme: "arasaka", useCustomAccent: false, accent: "#ff4058", scale: 1, sidebarCollapsed: true }));
+    localStorage.setItem("ncl.ui.preferences.v1", JSON.stringify({ theme: "ncpd", useCustomAccent: false, accent: "#ff4058", scale: 1, sidebarCollapsed: true }));
   });
   const page = await context.newPage();
   page.on("pageerror", (e) => errors.push(`collapsed: ${e.message}`));
   await page.goto(`http://localhost:${process.env.GATE_PORT || 1420}`, { waitUntil: "networkidle" });
   await page.waitForTimeout(800);
-  await page.screenshot({ path: path.join(out, "arasaka-collapsed.png") });
-  console.log("shot arasaka/collapsed");
+  await page.screenshot({ path: path.join(out, "arasaka2077-collapsed.png") });
+  console.log("shot arasaka2077/collapsed");
   await context.close();
 }
 
@@ -116,15 +116,15 @@ for (const theme of THEMES) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await context.addInitScript(() => {
     localStorage.clear();
-    localStorage.setItem("ncl.ui.preferences.v1", JSON.stringify({ theme: "arasaka", useCustomAccent: false, accent: "#ff4058", scale: 1, sidebarCollapsed: false }));
+    localStorage.setItem("ncl.ui.preferences.v1", JSON.stringify({ theme: "ncpd", useCustomAccent: false, accent: "#ff4058", scale: 1, sidebarCollapsed: false }));
   });
   const page = await context.newPage();
   await page.goto(`http://localhost:${process.env.GATE_PORT || 1420}`, { waitUntil: "networkidle" });
   await page.waitForTimeout(1100);
   await page.locator(".topbar-search input").fill("zzz-no-such-mod");
   await page.waitForTimeout(500);
-  await page.screenshot({ path: path.join(out, "arasaka-empty.png") });
-  console.log("shot arasaka/empty");
+  await page.screenshot({ path: path.join(out, "arasaka2077-empty.png") });
+  console.log("shot arasaka2077/empty");
   await context.close();
 }
 
