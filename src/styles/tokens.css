@@ -322,43 +322,45 @@
    ════════════════════════════════════════════════════════════════════ */
 :root[data-theme="arasaka2077"] {
   color-scheme: dark;
-  --bg: #0a0505;
-  --bg-rgb: 10, 5, 5;
-  --bg-2: #0e0607;
+  --bg: #120d10;
+  --bg-rgb: 18, 13, 16;
+  --bg-2: #171015;
   /* 面板半透明：让中央荒坂徽章水印能透过卡片显出来（参照游戏终端）。 */
-  --panel: rgba(20, 9, 11, 0.82);
-  --panel-2: rgba(26, 12, 14, 0.86);
-  --panel-3: rgba(33, 16, 19, 0.9);
-  --line: #4a0f18;
-  --line-soft: #2c0a10;
-  --line-hot: #7a1524;
+  --panel: rgba(26, 15, 17, 0.82);
+  --panel-2: rgba(30, 18, 20, 0.86);
+  --panel-3: rgba(38, 22, 25, 0.9);
+  /* 边框红取补充图实测 RGB(76,46,44)/(69,29,30)，非常暗的砖红 */
+  --line: #4c2e2c;
+  --line-soft: #301a1c;
+  --line-hot: #63302e;
   --text: #f2e4e2;
   --text-2: #d0b6b3;
   --muted: #a98a87;
   --muted-2: #816865;
-  --accent: #ff003c;
-  --accent-rgb: 255, 0, 60;
-  --accent-soft: #ff4d75;
-  --accent-hover: #ff2a5c;
-  --accent-ink: #160406;
-  --accent-ink-rgb: 22, 4, 6;
-  /* 黑客荧光蓝：与暗红撞色的核心高亮，侧栏选中 / 输入聚焦 / 状态点用它。 */
-  --neon-blue: #00f0ff;
-  --neon-blue-rgb: 0, 240, 255;
-  --cover-a: #ff003c;
-  --cover-b: #00f0ff;
-  --cover-c: #6d1420;
-  --cover-ink: #160406;
-  --cyan: #00f0ff;
-  --red: #ff003c;
-  --green: #7fd6a0;
-  --orange: #e0a24b;
-  --ok: #7fd6a0;
-  --ok-rgb: 127, 214, 160;
-  --warn: #e0a24b;
-  --warn-rgb: 224, 162, 75;
-  --danger: #ff3b3b;
-  --danger-rgb: 255, 59, 59;
+  /* 主红取补充图暗砖红，不再用刺眼的纯红 */
+  --accent: #8a3632;
+  --accent-rgb: 138, 54, 50;
+  --accent-soft: #b25b56;
+  --accent-hover: #a44a45;
+  --accent-ink: #1a0d0e;
+  --accent-ink-rgb: 26, 13, 14;
+  /* 高亮青蓝取补充图实测 RGB(114,191,209)，柔和青蓝 */
+  --neon-blue: #5ce0f5;
+  --neon-blue-rgb: 92, 224, 245;
+  --cover-a: #8a3632;
+  --cover-b: #5ce0f5;
+  --cover-c: #4a201f;
+  --cover-ink: #1a0d0e;
+  --cyan: #5ce0f5;
+  --red: #8a3632;
+  --green: #6f9e80;
+  --orange: #b08a54;
+  --ok: #6f9e80;
+  --ok-rgb: 111, 158, 128;
+  --warn: #b08a54;
+  --warn-rgb: 176, 138, 84;
+  --danger: #c24b47;
+  --danger-rgb: 194, 75, 71;
   --font: "Inter", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
   --display: "Rajdhani", "Bahnschrift", "Segoe UI Variable", "Microsoft YaHei UI", sans-serif;
   --mono: "JetBrains Mono", "Cascadia Mono", "Consolas", "Microsoft YaHei UI", monospace;
