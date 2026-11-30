@@ -1404,6 +1404,8 @@ export const zhCN = {
     filterAll: "全部 {count}",
     filterError: "错误 {count}",
     filterWarn: "警告 {count}",
+    searchPlaceholder: "搜索当前日志…",
+    searchAria: "按关键词筛选当前日志行",
     fullLog: "完整日志",
     loadingTail: "读取日志末尾…",
     logContentAria: "日志内容",

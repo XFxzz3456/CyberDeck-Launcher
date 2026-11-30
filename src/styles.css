@@ -9011,6 +9011,38 @@ body.is-reordering * {
   flex: 1;
 }
 
+.log-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 148px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--muted-2);
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.log-search:focus-within {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.log-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+.log-search input::placeholder {
+  color: var(--muted-2);
+}
+
 .log-viewer-filters .btn.is-active {
   color: var(--accent-text);
   border-color: rgba(var(--accent-rgb), 0.4);

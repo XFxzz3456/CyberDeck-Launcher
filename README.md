@@ -513,7 +513,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\real-env-check.ps1 -
 - 原生 `modlist.txt` 的接管是显式操作；没有同名冲突时保持 ASCII 顺序最稳。
 - AI 诊断需要网络与自己服务商的 API Key（任何兼容 OpenAI 协议的端点）；它只给建议，不会自动修改模组或游戏文件。
 - Mod 设置的控件类型从值推断；`user.ini` 不保存 min/max/step，所以数字项用精确输入框，不伪造滑块范围。
-- 日志查看器只读末尾 256 KB，不解析完整日志，也不上传。
+- 日志查看器只读末尾 256 KB（行数可调），支持按级别与关键词筛选当前已加载的行；不解析完整日志，也不上传。
 - Native Interactions 的 JSON 是交互点定义，结构复杂；当前只读展示 + 语法校验，写坏 Mod 的风险由用户手动切换编辑承担。
 - 环境体检对「部署时尚未记录 size/mtime」的旧条目只查存在性，不查内容是否被替换。
 - 播放集切换不做额外的全量备份，只依赖 `deploy_mod` 内部已有的自动备份。

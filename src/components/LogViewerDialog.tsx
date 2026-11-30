@@ -8,6 +8,7 @@ import {
   Filter,
   FolderOpen,
   RefreshCw,
+  Search,
   ShieldAlert,
   Sparkles,
   Terminal,
@@ -68,6 +69,7 @@ export function LogViewerDialog({
   const [tail, setTail] = useState<LogTail | null>(null);
   const [limit, setLimit] = useState(100);
   const [filter, setFilter] = useState<LevelFilter>("all");
+  const [query, setQuery] = useState("");
   const [extractMode, setExtractMode] = useState(false);
   const [loadingFiles, setLoadingFiles] = useState(false);
   const [loadingTail, setLoadingTail] = useState(false);
@@ -143,10 +145,15 @@ export function LogViewerDialog({
   const warnCount = tail?.lines.filter((line) => line.level === "warn").length ?? 0;
   const visibleLines = useMemo(() => {
     if (!tail) return [];
-    if (filter === "error") return tail.lines.filter((line) => line.level === "error");
-    if (filter === "warn") return tail.lines.filter((line) => line.level === "warn");
-    return tail.lines;
-  }, [filter, tail]);
+    let lines = tail.lines;
+    if (filter === "error") lines = lines.filter((line) => line.level === "error");
+    if (filter === "warn") lines = lines.filter((line) => line.level === "warn");
+    // 关键词筛选只在已加载的 tail 内进行（后端仍只读末尾 256 KB）；
+    // 需要更早的日志请调大「显示行数」，不伪造全量搜索能力。
+    const needle = query.trim().toLocaleLowerCase();
+    if (needle) lines = lines.filter((line) => line.text.toLocaleLowerCase().includes(needle));
+    return lines;
+  }, [filter, tail, query]);
   const blocks = useMemo(() => (tail ? extractErrorBlocks(tail.lines) : []), [tail]);
   const extractedText = useMemo(
     () =>
@@ -274,6 +281,17 @@ export function LogViewerDialog({
             >
               <AlertTriangle size={11} /> {t("logViewer.filterWarn", { count: warnCount })}
             </button>
+            <label className="log-search">
+              <Search size={11} />
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t("logViewer.searchPlaceholder")}
+                aria-label={t("logViewer.searchAria")}
+                spellCheck={false}
+              />
+            </label>
             <span className="log-filter-spacer" />
             <button
               className={`btn btn-ghost btn-sm ${extractMode ? "is-active" : ""}`}
