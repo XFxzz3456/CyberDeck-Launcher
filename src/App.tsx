@@ -3207,10 +3207,9 @@ function AppShell() {
               <span className="setup-banner-signal" aria-hidden="true">
                 <Sparkles size={17} strokeWidth={2.2} />
               </span>
-              <div className="setup-banner-copy">
-                <span className="setup-banner-kicker">{t("banner.onboarding.kicker")}</span>
+              <div className="onboarding-copy">
                 <strong>{t("banner.onboarding.title")}</strong>
-                <span className="setup-banner-detail">{t("banner.onboarding.detail")}</span>
+                <span className="onboarding-detail">{t("banner.onboarding.detail")}</span>
               </div>
               <button
                 className="btn btn-sm setup-banner-action"
