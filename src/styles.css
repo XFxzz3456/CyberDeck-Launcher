@@ -18947,51 +18947,33 @@ body::before {
    参考图中的「巨型荒坂徽章水印 + 暗红切角框 + 精密仪表刻度」。
    ════════════════════════════════════════════════════════════════════ */
 
-/* 1) 中央巨型徽章水印：同心圆 + 荒坂三叶标记，纯 CSS 绘制。
-   放在内容区下层，pointer-events:none 不挡交互。 */
-:root[data-theme="arasaka2077"] .content::before {
+/* 1) 中央巨型荒坂徽章水印：用现成的透明底 PNG（白底图已转透明），
+   通过 mask 把图案染成主题强调色。挂在 app-shell 下层，半透明面板透出徽章。 */
+:root[data-theme="arasaka2077"] .app-shell::before {
   content: "";
-  position: fixed;
-  top: 50%;
-  left: 56%;
-  width: min(62vw, 760px);
-  height: min(62vw, 760px);
+  position: absolute;
+  top: 54%;
+  left: 60%;
+  width: min(78vw, 1080px);
+  height: min(46vw, 640px);
   transform: translate(-50%, -50%);
   z-index: 0;
   pointer-events: none;
-  opacity: 0.85;
-  background:
-    /* 外环 */
-    radial-gradient(circle at 50% 50%, transparent 47%, rgba(var(--accent-rgb), 0.3) 47.4%, transparent 48.2%),
-    radial-gradient(circle at 50% 50%, transparent 39%, rgba(var(--accent-rgb), 0.36) 39.4%, transparent 40.2%),
-    /* 荒坂三叶：三个从中心放射的扇形 */
-    conic-gradient(from 0deg at 50% 50%,
-      transparent 0deg 8deg, rgba(var(--accent-rgb), 0.42) 8deg 26deg, transparent 26deg 120deg,
-      transparent 128deg 146deg, rgba(var(--accent-rgb), 0.42) 146deg 164deg, transparent 164deg 240deg,
-      transparent 248deg 266deg, rgba(var(--accent-rgb), 0.42) 266deg 284deg, transparent 284deg 360deg),
-    /* 中心徽记 */
-    radial-gradient(circle at 50% 50%, rgba(var(--accent-rgb), 0.5) 0 5%, transparent 5.4%);
-  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 0 48%, transparent 48.4%);
-  mask-image: radial-gradient(circle at 50% 50%, #000 0 48%, transparent 48.4%);
+  background: var(--accent);
+  opacity: 0.42;
+  -webkit-mask-image: url("/theme-assets/arasaka-crest.png");
+  mask-image: url("/theme-assets/arasaka-crest.png");
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
 }
 
-/* 2) 水印中心的 ARASAKA 字样 */
-:root[data-theme="arasaka2077"] .content::after {
-  content: "ARASAKA";
-  position: fixed;
-  top: 50%;
-  left: 56%;
-  transform: translate(-50%, -50%);
-  z-index: 0;
-  pointer-events: none;
-  font-family: var(--display);
-  font-size: clamp(48px, 7vw, 104px);
-  font-weight: 800;
-  letter-spacing: 0.42em;
-  text-indent: 0.42em;
-  color: rgba(var(--accent-rgb), 0.22);
-  white-space: nowrap;
-  text-shadow: 0 0 40px rgba(var(--accent-rgb), 0.18);
+:root[data-theme="arasaka2077"] .app-body {
+  position: relative;
+  z-index: 1;
 }
 
 /* 3) 内容层抬到水印之上，保证可读 */
