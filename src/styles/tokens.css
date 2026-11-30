@@ -313,3 +313,60 @@
   --panel-rule-width: 0px;
   --panel-rule-opacity: 0;
 }
+
+/* ════════════════════════════════════════════════════════════════════
+   ARASAKA 2077 — 游戏内荒坂终端质感（独立主题，不动既有荒坂暗红）
+   参考：深红黑底 + 低饱和暗红细线 + 中央巨型荒坂徽章水印 + 精密仪表排布。
+   与 arasaka 的区别：主题色偏砖红/铁锈红而非霓虹粉红，水印是主要视觉，
+   发光克制、对比靠面板层级与切角结构。
+   ════════════════════════════════════════════════════════════════════ */
+:root[data-theme="arasaka2077"] {
+  color-scheme: dark;
+  --bg: #0d0708;
+  --bg-rgb: 13, 7, 8;
+  --bg-2: #110809;
+  /* 面板半透明：让中央荒坂徽章水印能透过卡片显出来（参照游戏终端）。 */
+  --panel: rgba(23, 12, 14, 0.82);
+  --panel-2: rgba(29, 15, 17, 0.86);
+  --panel-3: rgba(36, 19, 22, 0.9);
+  --line: #401d20;
+  --line-soft: #2a1215;
+  --line-hot: #6b2b2d;
+  --text: #f2e4e2;
+  --text-2: #d0b6b3;
+  --muted: #a98a87;
+  --muted-2: #816865;
+  --accent: #e0483c;
+  --accent-rgb: 224, 72, 60;
+  --accent-soft: #f0685a;
+  --accent-hover: #ff7a6b;
+  --accent-ink: #160607;
+  --accent-ink-rgb: 22, 6, 7;
+  --cover-a: #e0483c;
+  --cover-b: #c9a09a;
+  --cover-c: #6d2420;
+  --cover-ink: #160607;
+  --cyan: #d98a82;
+  --red: #e0483c;
+  --green: #7fd6a0;
+  --orange: #e0a24b;
+  --ok: #7fd6a0;
+  --ok-rgb: 127, 214, 160;
+  --warn: #e0a24b;
+  --warn-rgb: 224, 162, 75;
+  --danger: #ff3b3b;
+  --danger-rgb: 255, 59, 59;
+  --font: "Inter", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --display: "Rajdhani", "Bahnschrift", "Segoe UI Variable", "Microsoft YaHei UI", sans-serif;
+  --mono: "JetBrains Mono", "Cascadia Mono", "Consolas", "Microsoft YaHei UI", monospace;
+  --shadow: 0 20px 64px rgba(0, 0, 0, 0.62);
+  --scanline-opacity: 0.035;
+  --grid-opacity: 0.14;
+  --corner-opacity: 1;
+  --btn-cut: 9px;
+  --nav-mark-width: 3px;
+  --nav-mark-glow: 0 0 12px rgba(var(--accent-rgb), 0.45);
+  --panel-rule-width: 84px;
+  --panel-rule-opacity: 0.7;
+  --glow: 0 0 22px rgba(var(--accent-rgb), 0.22);
+}

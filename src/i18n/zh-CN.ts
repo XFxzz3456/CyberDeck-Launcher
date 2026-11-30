@@ -2210,6 +2210,10 @@ export const zhCN = {
         detail: "黑红配色，低明度、高危险感。",
         label: "荒坂暗红",
       },
+      arasaka2077: {
+        detail: "游戏内荒坂终端质感：暗红切角、巨型徽章水印、精密仪表排布。",
+        label: "荒坂 2077",
+      },
       militech: {
         detail: "灰绿与卡其，像一台军规终端。",
         label: "军用科技",

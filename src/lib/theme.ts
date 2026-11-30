@@ -15,7 +15,7 @@ import type { MessageKey } from "../i18n";
  *   data-theme-transition  切换过渡窗口，300ms 后自动摘掉
  */
 
-export type StyleTheme = "ncpd" | "netrunner" | "arasaka" | "militech" | "modern";
+export type StyleTheme = "ncpd" | "netrunner" | "arasaka" | "arasaka2077" | "militech" | "modern";
 export type ColorMode = "light" | "dark" | "system";
 export type ResolvedMode = "light" | "dark";
 
@@ -27,6 +27,7 @@ export const STYLE_THEME_IDS: readonly StyleTheme[] = [
   "ncpd",
   "netrunner",
   "arasaka",
+  "arasaka2077",
   "militech",
   "modern",
 ];
@@ -51,6 +52,7 @@ export function themeFamily(styleTheme: StyleTheme): StyleFamily {
 export const CYBER_PRESET_ORDER: readonly StyleTheme[] = [
   "ncpd",
   "arasaka",
+  "arasaka2077",
   "netrunner",
   "militech",
 ];
@@ -93,6 +95,13 @@ export const STYLE_PRESETS: StylePreset[] = [
     detailKey: "theme.presets.arasaka.detail",
     swatch: ["#ff4058", "#0b0507"],
     thumb: "/theme-thumbs/arasaka.png",
+  },
+  {
+    id: "arasaka2077",
+    name: "ARASAKA 2077",
+    labelKey: "theme.presets.arasaka2077.label",
+    detailKey: "theme.presets.arasaka2077.detail",
+    swatch: ["#e0483c", "#100708"],
   },
   {
     id: "militech",

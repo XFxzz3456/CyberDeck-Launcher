@@ -18940,3 +18940,100 @@ body::before {
 .settings-page .ai-test-note {
   font-size: var(--sp-body);
 }
+
+/* ════════════════════════════════════════════════════════════════════
+   ARASAKA 2077 — 游戏终端专属视觉层
+   仅 :root[data-theme="arasaka2077"] 生效，其他主题零影响。
+   参考图中的「巨型荒坂徽章水印 + 暗红切角框 + 精密仪表刻度」。
+   ════════════════════════════════════════════════════════════════════ */
+
+/* 1) 中央巨型徽章水印：同心圆 + 荒坂三叶标记，纯 CSS 绘制。
+   放在内容区下层，pointer-events:none 不挡交互。 */
+:root[data-theme="arasaka2077"] .content::before {
+  content: "";
+  position: fixed;
+  top: 50%;
+  left: 56%;
+  width: min(62vw, 760px);
+  height: min(62vw, 760px);
+  transform: translate(-50%, -50%);
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.85;
+  background:
+    /* 外环 */
+    radial-gradient(circle at 50% 50%, transparent 47%, rgba(var(--accent-rgb), 0.3) 47.4%, transparent 48.2%),
+    radial-gradient(circle at 50% 50%, transparent 39%, rgba(var(--accent-rgb), 0.36) 39.4%, transparent 40.2%),
+    /* 荒坂三叶：三个从中心放射的扇形 */
+    conic-gradient(from 0deg at 50% 50%,
+      transparent 0deg 8deg, rgba(var(--accent-rgb), 0.42) 8deg 26deg, transparent 26deg 120deg,
+      transparent 128deg 146deg, rgba(var(--accent-rgb), 0.42) 146deg 164deg, transparent 164deg 240deg,
+      transparent 248deg 266deg, rgba(var(--accent-rgb), 0.42) 266deg 284deg, transparent 284deg 360deg),
+    /* 中心徽记 */
+    radial-gradient(circle at 50% 50%, rgba(var(--accent-rgb), 0.5) 0 5%, transparent 5.4%);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 0 48%, transparent 48.4%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 0 48%, transparent 48.4%);
+}
+
+/* 2) 水印中心的 ARASAKA 字样 */
+:root[data-theme="arasaka2077"] .content::after {
+  content: "ARASAKA";
+  position: fixed;
+  top: 50%;
+  left: 56%;
+  transform: translate(-50%, -50%);
+  z-index: 0;
+  pointer-events: none;
+  font-family: var(--display);
+  font-size: clamp(48px, 7vw, 104px);
+  font-weight: 800;
+  letter-spacing: 0.42em;
+  text-indent: 0.42em;
+  color: rgba(var(--accent-rgb), 0.22);
+  white-space: nowrap;
+  text-shadow: 0 0 40px rgba(var(--accent-rgb), 0.18);
+}
+
+/* 3) 内容层抬到水印之上，保证可读 */
+:root[data-theme="arasaka2077"] .content > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* 4) 面板：细红描边 + 顶部仪表刻度线 */
+:root[data-theme="arasaka2077"] .panel {
+  border-color: var(--line);
+  box-shadow: inset 0 1px 0 rgba(var(--accent-rgb), 0.12), var(--shadow);
+}
+
+:root[data-theme="arasaka2077"] .panel::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--panel-rule-width);
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), transparent);
+  opacity: var(--panel-rule-opacity);
+}
+
+/* 5) 标题：游戏内 HUD 式双线装饰 */
+:root[data-theme="arasaka2077"] .page-head h1::after {
+  content: "";
+  display: block;
+  width: 120px;
+  height: 3px;
+  margin-top: 8px;
+  background: linear-gradient(90deg, var(--accent) 0 36px, transparent 36px 40px, rgba(var(--accent-rgb), 0.35) 40px 120px);
+}
+
+/* 6) 选中导航项：加粗红标 + 微弱辉光 */
+:root[data-theme="arasaka2077"] .nav-item.active {
+  border-left-color: var(--accent);
+  box-shadow: inset 3px 0 0 rgba(var(--accent-rgb), 0.35);
+}
+
+/* 7) 扫描线更明显一点，但只在非 modern 生效 */
+:root[data-theme="arasaka2077"] body::after {
+  opacity: var(--scanline-opacity);
+}
