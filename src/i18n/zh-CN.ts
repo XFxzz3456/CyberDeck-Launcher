@@ -413,6 +413,13 @@ export const zhCN = {
     // 3E-1：列表项下重复的「在侧边栏显示这个入口」副标题已随 UI 删除，词条一并移除。
   },
   banner: {
+    onboarding: {
+      kicker: "QUICK START // 三步上手",
+      title: "从导入到启动，三步就能开玩。",
+      detail: "① 导入 ZIP / 文件夹 → ② 在模组库启用 → ③ 点顶部「启动游戏」。诊断页可按需扫描冲突。",
+      action: "检查前置",
+      dismiss: "不再显示",
+    },
     gameUpdated: {
       detail1: "部署已锁定，防止把失效文件链进游戏目录；导入、查看与配置不受影响。",
       detail2: "先升级 RED4ext / CET 等前置，再点右侧解除锁定。",

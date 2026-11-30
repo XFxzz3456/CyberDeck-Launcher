@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, ChevronRight, RefreshCw, ShieldAlert, Upload } from "lucide-react";
+import { AlertTriangle, ChevronRight, RefreshCw, ShieldAlert, Sparkles, Upload, X } from "lucide-react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
@@ -350,6 +350,18 @@ function AppShell() {
   const [savingCategories, setSavingCategories] = useState(false);
   const [importOutcomes, setImportOutcomes] = useState<InstallOutcome[] | null>(null);
   const [savingOrder, setSavingOrder] = useState(false);
+  // 首次上手提示：只在游戏已定位、且用户没关过的情况下显示一条。
+  const [onboardingVisible, setOnboardingVisible] = useState(
+    () => window.localStorage.getItem("cyberdeck-onboard-dismissed") !== "1",
+  );
+  const dismissOnboarding = () => {
+    setOnboardingVisible(false);
+    try {
+      window.localStorage.setItem("cyberdeck-onboard-dismissed", "1");
+    } catch {
+      // 隐私模式下 localStorage 不可写：本次关闭仍生效，下次启动可能再出现，可接受。
+    }
+  };
   const [diagnostics, setDiagnostics] = useState<DiagnosticsReport | null>(null);
   const [diagLoading, setDiagLoading] = useState(false);
   const [launching, setLaunching] = useState(false);
@@ -3187,6 +3199,36 @@ function AppShell() {
                   {t("banner.stateRecovered.detailSuffix")}
                 </span>
               </div>
+            </div>
+          ) : null}
+
+          {snapshot.game && onboardingVisible ? (
+            <div className="onboarding-banner" role="status">
+              <span className="setup-banner-signal" aria-hidden="true">
+                <Sparkles size={17} strokeWidth={2.2} />
+              </span>
+              <div className="setup-banner-copy">
+                <span className="setup-banner-kicker">{t("banner.onboarding.kicker")}</span>
+                <strong>{t("banner.onboarding.title")}</strong>
+                <span className="setup-banner-detail">{t("banner.onboarding.detail")}</span>
+              </div>
+              <button
+                className="btn btn-sm setup-banner-action"
+                onClick={() => {
+                  dismissOnboarding();
+                  handleNavigate("settings", "game");
+                }}
+              >
+                {t("banner.onboarding.action")} <ChevronRight size={13} />
+              </button>
+              <button
+                className="onboarding-dismiss"
+                onClick={dismissOnboarding}
+                aria-label={t("banner.onboarding.dismiss")}
+                title={t("banner.onboarding.dismiss")}
+              >
+                <X size={14} />
+              </button>
             </div>
           ) : null}
 
