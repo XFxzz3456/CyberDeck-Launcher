@@ -1519,6 +1519,8 @@ export const zhCN = {
     deployedTitle: "已部署到游戏",
     deployEmpty: "还没有部署文件。启用后才会写入游戏目录。",
     deployList: "部署清单",
+    deployListHint: "逐条列出游戏目录里的落地文件，排错时用；默认折叠。",
+    deployListFolded: "点标题展开逐条路径",
     disable: "禁用",
     downloadPage: "下载页",
     updateNow: "更新到 {version}",

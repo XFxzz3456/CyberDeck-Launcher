@@ -133,6 +133,8 @@ export function ModDetailDrawer({
   const isPresent = useIsPresent();
 
   const [editing, setEditing] = useState(false);
+  // 技术细节（部署清单逐条路径）默认折叠：普通用户看状态与操作，排错时再展开。
+  const [deployListOpen, setDeployListOpen] = useState(false);
   const [link, setLink] = useState("");
   const attachFromLink = async () => {
     if (!onAttachNexus || !link.trim()) return;
@@ -523,14 +525,22 @@ export function ModDetailDrawer({
             <ModSettingsPanel mod={mod} onToast={onToast} onError={onError} onOpenPath={onOpenPath} />
           ) : null}
 
-          <div className="drawer-section">
-            <div className="drawer-section-head">
+          <div className="drawer-section drawer-section-collapsible">
+            <button
+              className="drawer-section-toggle"
+              onClick={() => setDeployListOpen((open) => !open)}
+              aria-expanded={deployListOpen}
+              title={t("modDetail.deployListHint")}
+            >
               <h3>{t("modDetail.deployList")}</h3>
               <span>
                 {mod.deployedFiles.length} {t("modDetail.filesLabel")}
+                <ChevronRight size={12} className={deployListOpen ? "is-open" : undefined} />
               </span>
-            </div>
-            {mod.deployedFiles.length === 0 ? (
+            </button>
+            {!deployListOpen ? (
+              <p className="drawer-technical-note">{t("modDetail.deployListFolded")}</p>
+            ) : mod.deployedFiles.length === 0 ? (
               <div className="drawer-empty">
                 <Box size={18} /> {t("modDetail.deployEmpty")}
               </div>

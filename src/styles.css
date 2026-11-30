@@ -4674,6 +4674,41 @@ pre {
   margin-bottom: 7px;
 }
 
+.drawer-section-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.drawer-section-toggle > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--muted-2);
+}
+
+.drawer-section-toggle svg {
+  transition: transform 140ms ease;
+}
+
+.drawer-section-toggle svg.is-open {
+  transform: rotate(90deg);
+}
+
+.drawer-technical-note {
+  margin: 0;
+  font-size: 10px;
+  color: var(--muted-2);
+}
+
 .drawer-section-head h3 {
   margin: 0;
   font-size: 10.5px;
