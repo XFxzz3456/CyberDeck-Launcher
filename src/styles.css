@@ -544,6 +544,13 @@ pre {
   transform: translateY(-1px);
 }
 
+/* Vortex 托管标记：用警示色区别于「已收编」，提示关闭只改标记、文件仍在。 */
+.vortex-tag {
+  color: var(--warning-text, #ffb454);
+  border-color: rgba(var(--warning-rgb, 255, 180, 84), 0.45);
+  cursor: pointer;
+}
+
 /* ── 卡片防「文字裸奔」+ 封面占比（2026-11-01 批次：05ffe5 / 160664）────
    开了自定义背景图后，卡片文字信息区原本跟着主题渐变一起半透明，
    名字/作者/大小直接糊在背景图上。这里给文字区（.mod-body）与底部

@@ -1457,6 +1457,9 @@ export const zhCN = {
     noVersion: "no version",
     packBadge: "PACK",
     packTitle: "这个 Mod 是从整合包里拆出来的",
+    vortexTag: "VORTEX",
+    vortexTagTitle:
+      "由 Vortex 部署：在启动器里关闭只改标记，物理文件需要到 Vortex 撤销部署才会撤离。",
     staged: "已暂存",
     stateConflict: "CONFLICT",
     stateDeployed: "DEPLOYED",
@@ -2382,6 +2385,9 @@ export const zhCN = {
     uninstall: {
       doneTitle: "{name} 已卸载",
     },
+    vortexDisableTitle: "已关闭标记，文件仍在",
+    vortexDisableDetail:
+      "这个 Mod 由 Vortex 部署。启动器只改了标记，游戏目录里的物理文件仍在；游戏版本变化后可能导致闪退。请到 Vortex 执行「撤销所有模组的部署」。",
     update: {
       allLatest: "全部都是最新版",
       appliedTitle: "模组已更新",

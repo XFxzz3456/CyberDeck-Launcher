@@ -237,6 +237,20 @@ export function ModCard({
               {t("modCard.adoptedTag")}
             </span>
           )}
+          {/* Vortex 托管：关闭只改启动器标记，物理文件仍由 Vortex 部署在游戏目录。
+              显式提示，避免用户误以为关了就等于文件撤离（版本回退时会因此闪退）。 */}
+          {mod.origin === "vortex" && (
+            <span
+              className="adopted-tag vortex-tag"
+              title={t("modCard.vortexTagTitle")}
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpen();
+              }}
+            >
+              {t("modCard.vortexTag")}
+            </span>
+          )}
           <h3 title={hasTranslatedName ? `${displayName} · ${mod.name}` : mod.name}>{displayName}</h3>
         </div>
         {/* 原名副行：单行省略 + 紧凑行高，卡片是固定高度（`.mod-card` 310px、overflow: hidden），

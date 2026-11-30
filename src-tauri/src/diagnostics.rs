@@ -222,6 +222,29 @@ pub fn build_report(_store: &Store, state: &AppStateData, game: Option<&GameInfo
         });
     }
 
+    // Vortex / 手动安装的框架和脚本不进启动器部署清单：关掉 Mod 只改标记，
+    // 这些文件仍会被游戏加载；版本回退时最容易因此闪退。单独报一条 warning。
+    let (orphan_total, orphan_samples) = orphan_framework_files(game_root, &managed);
+    if orphan_total > 0 {
+        let sample_text = orphan_samples.join("、");
+        let rest = if orphan_total > orphan_samples.len() {
+            format!("，另有 {} 个未列出", orphan_total - orphan_samples.len())
+        } else {
+            String::new()
+        };
+        issues.push(DiagnosticIssue {
+            id: "vortex-orphan-files".to_string(),
+            severity: "warning".to_string(),
+            title: format!("发现 {orphan_total} 个未受管的框架/脚本文件"),
+            detail: format!(
+                "例如：{sample_text}{rest}。这些文件由 Vortex 或手动安装，不在启动器部署清单里；\
+                 在启动器里关闭 Mod 不会撤掉它们。游戏版本更新/回退后，为另一版本编译的框架可能直接导致闪退。\
+                 若由 Vortex 部署，请到 Vortex 执行「撤销所有模组的部署」；手动安装的请逐目录核对。"
+            ),
+            action: Some("frameworks".to_string()),
+        });
+    }
+
     let modlist = archive_dir.join("modlist.txt");
     if modlist.is_file() {
         let managed_modlist = fs::read_to_string(&modlist)
@@ -340,6 +363,44 @@ pub fn build_report(_store: &Store, state: &AppStateData, game: Option<&GameInfo
     }
 }
 
+/// 扫描启动器部署清单之外的框架/脚本文件。
+///
+/// `archive/pc/mod` 已有 `unmanaged-archives` 检测，这里覆盖另外三个最容易
+/// 在版本回退后引发闪退的目录。返回（未受管文件总数, 最多 6 个示例相对路径）。
+fn orphan_framework_files(game_root: &Path, managed: &HashSet<String>) -> (usize, Vec<String>) {
+    const SCAN_DIRS: [&str; 3] = ["red4ext", "bin/x64/plugins", "r6/scripts"];
+    let mut total = 0usize;
+    let mut samples: Vec<String> = Vec::new();
+    for dir in SCAN_DIRS {
+        let mut stack = vec![game_root.join(dir)];
+        while let Some(current) = stack.pop() {
+            let Ok(entries) = fs::read_dir(&current) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else if path.is_file() {
+                    let rel = path
+                        .strip_prefix(game_root)
+                        .unwrap_or(&path)
+                        .to_string_lossy()
+                        .replace('\\', "/");
+                    if managed.contains(&rel.to_ascii_lowercase()) {
+                        continue;
+                    }
+                    total += 1;
+                    if samples.len() < 6 {
+                        samples.push(rel);
+                    }
+                }
+            }
+        }
+    }
+    (total, samples)
+}
+
 fn framework_installed(
     frameworks: &[crate::schema::FrameworkStatus],
     id: &str,
@@ -359,5 +420,33 @@ fn has_write_access(root: &Path) -> bool {
             true
         }
         Err(_) => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+
+    #[test]
+    fn orphan_framework_files_skips_managed_and_counts_rest() {
+        let root = std::env::temp_dir().join(format!(
+            "cdl-orphan-test-{}-{}",
+            std::process::id(),
+            SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(root.join("red4ext/plugins")).unwrap();
+        fs::create_dir_all(root.join("r6/scripts")).unwrap();
+        fs::write(root.join("red4ext/plugins/unmanaged.dll"), b"x").unwrap();
+        fs::write(root.join("r6/scripts/managed.reds"), b"x").unwrap();
+
+        let managed: HashSet<String> = ["r6/scripts/managed.reds".to_string()].into_iter().collect();
+        let (total, samples) = orphan_framework_files(&root, &managed);
+        assert_eq!(total, 1, "只统计未登记的框架文件");
+        assert_eq!(samples, vec!["red4ext/plugins/unmanaged.dll".to_string()]);
+
+        let _ = fs::remove_dir_all(root);
     }
 }

@@ -1830,6 +1830,17 @@ function AppShell() {
         for (const warning of report.warnings.slice(0, 2)) {
           toast("warn", t("toast.deploy.warningTitle"), warning, "deploy", { sticky: true });
         }
+        // Vortex 托管的 Mod：后端只改标记、不撤物理文件。关闭时常驻提醒，
+        // 否则用户会以为已经干净卸载，回退游戏版本后被残留框架闪退打个措手不及。
+        if (mod.origin === "vortex" && !enabled) {
+          toast(
+            "warn",
+            t("toast.vortexDisableTitle"),
+            t("toast.vortexDisableDetail"),
+            "deploy",
+            { sticky: true },
+          );
+        }
         if (childFailures.length > 0) {
           // 常驻：子包还挂在游戏目录里，用户必须知道为什么它没跟着父级一起停。
           toast(
