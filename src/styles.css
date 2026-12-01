@@ -19032,9 +19032,20 @@ body::before {
 }
 
 :root[data-theme="arasaka2077"] .nav-item.active .nav-label,
+:root[data-theme="arasaka2077"] .nav-item.active .nav-en,
+:root[data-theme="arasaka2077"] .nav-item.active .nav-count,
+:root[data-theme="arasaka2077"] .nav-item.active .nav-alert,
+:root[data-theme="arasaka2077"] .nav-item.active .nav-chevron,
 :root[data-theme="arasaka2077"] .nav-item.active strong,
 :root[data-theme="arasaka2077"] .nav-item.active svg {
   color: var(--neon-blue);
+}
+
+/* 计数徽章：蓝字蓝框，不能留红底红字抢戏 */
+:root[data-theme="arasaka2077"] .nav-item.active .nav-count,
+:root[data-theme="arasaka2077"] .nav-item.active .nav-alert {
+  border-color: rgba(var(--neon-blue-rgb), 0.55);
+  background: rgba(var(--neon-blue-rgb), 0.1);
 }
 
 :root[data-theme="arasaka2077"] .nav-item.active::before {
