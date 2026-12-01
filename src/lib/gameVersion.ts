@@ -1,44 +1,40 @@
 /**
- * 游戏内部 exe 版本 → 社区通行叫法。
+ * 游戏版本 → 社区通行叫法。
  *
- * 为什么需要这层映射：`Cyberpunk2077.exe` 的文件版本是 CDPR 内部的四段号
- * （实测 `3.0.88.46235`），而玩家、Mod 作者、Nexus 页面上说的都是「2.5」
- * 「2.4」这类市场版本号。界面直接显示四段号等于给用户一串看不懂的数字；
- * 只截前三段又得到 `3.0`，比原文更误导（看着像「3.0 版本的游戏」）。
+ * 后端 `game::file_version` 优先读 exe 的**产品版本**（CDPR 自己写的市场号，
+ * 例如 2.3.1），所以正常情况下这里拿到的就是 `2.3`，只需原样透传。下面的
+ * 内部号锚点表是兜底：只有当版本资源里产品版本为空、后端退回四段内部号
+ * （`3.0.80.51928`）时才会用到。
  *
- * 维护方式：**这是数据不是逻辑**。新版本发布时按实测四段号往 `INTERNAL_FLOORS`
- * 补一行即可（从高到低，取第一个 `patch >= floor` 的桶）。阈值口径必须与
- * Rust 端 `src-tauri/src/gamever.rs` 的 `INTERNAL_FLOORS` 保持一致——两边
- * 查表结果不一致会让「侧栏说 2.5、诊断说别的」这种鬼故事重演。
+ * 锚点只登记实测过的对应关系，**精确匹配第三段**，不做区间猜测——猜错一个桶
+ * 会让 2.3.1 的玩家看到「2.5」，比显示"未知"更误导。新增锚点时阈值口径必须与
+ * Rust 端 `src-tauri/src/gamever.rs` 的 `INTERNAL_ANCHORS` 逐项一致。
  */
 import { t } from "../i18n";
 
 export interface GameVersionLabel {
-  /** 界面上显示的社区叫法，例如 `2.5` / `旧版 (2.0 及以下)`。 */
+  /** 界面上显示的社区叫法，例如 `2.3` / `旧版 (2.0 及以下)`。 */
   label: string;
   /** 是否命中映射表（false = 认不出来，label 是兜底值）。 */
   mapped: boolean;
-  /** 悬停提示里展示的原始内部版本。 */
+  /** 悬停提示里展示的原始版本串。 */
   raw: string;
-  /** 是否是 CDPR 内部四段号（true 表示 label 来自映射表而非原样透传）。 */
+  /** 是否是 CDPR 内部四段号（true 表示 label 来自锚点表而非原样透传）。 */
   internal: boolean;
 }
 
 /** 完全认不出来时的标签（文案在词表 gameVersion.unknown）。 */
 export const unknownVersionLabel = (): string => t("gameVersion.unknown");
-/** 比所有桶都老时的标签（文案在词表 gameVersion.legacy）。 */
+/** 编号还停留在 2.0 之前老结构时的标签（文案在词表 gameVersion.legacy）。 */
 export const legacyVersionLabel = (): string => t("gameVersion.legacy");
 
-const INTERNAL_FLOORS: Array<{ patch: number; label: string }> = [
-  { patch: 80, label: "2.5" },
-  { patch: 70, label: "2.4" },
-  { patch: 60, label: "2.3" },
-  { patch: 50, label: "2.2" },
-  { patch: 40, label: "2.1" },
-  { patch: 30, label: "2.0" },
+/** 内部号第三段 → 社区版本的实测锚点（与 Rust 端 INTERNAL_ANCHORS 一致）。 */
+const INTERNAL_ANCHORS: Array<{ patch: number; label: string }> = [
+  // 3.0.80.51928 → 产品版本 2.3.1.0（2026-12-01 本机实测）
+  { patch: 80, label: "2.3" },
 ];
 
-/** `3.0.88.46235` → `[3, 0, 88, 46235]`；非数字段一律当 0。 */
+/** `3.0.80.51928` → `[3, 0, 80, 51928]`；非数字段一律当 0。 */
 function segments(raw: string): number[] {
   return raw
     .trim()
@@ -58,19 +54,21 @@ export function gameVersionLabel(raw: string | null | undefined): GameVersionLab
   const parts = segments(value);
   if (parts.length === 0) return null;
 
-  // 1) CDPR 内部号：3.0.x.y —— 按第三段查表。
+  // 1) CDPR 内部号：3.0.x.y —— 只认实测锚点。
   if (parts[0] === 3 && (parts[1] ?? 0) === 0) {
     const patch = parts[2] ?? 0;
-    const hit = INTERNAL_FLOORS.find((entry) => patch >= entry.patch);
-    return {
-      label: hit ? hit.label : legacyVersionLabel(),
-      mapped: true,
-      raw: value,
-      internal: true,
-    };
+    const hit = INTERNAL_ANCHORS.find((entry) => entry.patch === patch);
+    if (hit) {
+      return { label: hit.label, mapped: true, raw: value, internal: true };
+    }
+    if (patch < 30) {
+      return { label: legacyVersionLabel(), mapped: true, raw: value, internal: true };
+    }
+    // 锚点之间的内部号：不认识就说不认识，绝不贴一个猜的版本号。
+    return { label: unknownVersionLabel(), mapped: false, raw: value, internal: true };
   }
 
-  // 2) 市场号（2.21 / 2.5）原样透传前两段。
+  // 2) 市场号（2.3 / 2.21）原样透传前两段。
   if (parts[0] === 2) {
     return {
       label: parts.length > 1 ? `${parts[0]}.${parts[1]}` : String(parts[0]),

@@ -35,7 +35,11 @@ pub fn inspect_game(root: &Path, source: &str, last_version: Option<&str>) -> Ga
     let valid = exe.is_file();
     let version = if valid { file_version(&exe) } else { None };
     let game_updated = match (last_version, version.as_deref()) {
-        (Some(previous), Some(current)) => !previous.is_empty() && previous != current,
+        // 同一个版本可能有两种写法（内部号 3.0.80.51928 / 市场号 2.3），
+        // 按字符串比会把读法升级误判成游戏更新，统一交给 gamever 判定。
+        (Some(previous), Some(current)) => {
+            !previous.is_empty() && !crate::gamever::same_release(previous, current)
+        }
         _ => false,
     };
     GameInfo {
@@ -60,7 +64,9 @@ pub fn inspect_game(root: &Path, source: &str, last_version: Option<&str>) -> Ga
 /// - 两边都有且不同 → 锁定，等待用户确认前置已升级。
 pub fn update_lock_active(last_version: Option<&str>, current: Option<&str>) -> bool {
     match (last_version, current) {
-        (Some(prev), Some(cur)) => !prev.is_empty() && !cur.is_empty() && prev != cur,
+        (Some(prev), Some(cur)) => {
+            !prev.is_empty() && !cur.is_empty() && !crate::gamever::same_release(prev, cur)
+        }
         _ => false,
     }
 }
@@ -262,7 +268,13 @@ pub fn validate_game_dir(root: &Path) -> AppResult<GameInfo> {
     Ok(inspect_game(root, "manual", None))
 }
 
-pub fn file_version(path: &Path) -> Option<String> {
+/// 一次读出版本资源里的两组固定版本号：`(文件版本, 产品版本)`。
+///
+/// 为什么必须分开读：`Cyberpunk2077.exe` 的**文件版本**是 CDPR 内部四段号
+/// （实测 2.3.1 为 `3.0.80.51928`），**产品版本**才是玩家和 Mod 作者说的市场
+/// 号（同一文件是 `2.3.1`）。旧实现只读文件版本、再拿阈值表去猜市场号，表一旦
+/// 和 CDPR 的真实编号错位就会把 2.3.1 显示成 2.5。
+fn fixed_versions(path: &Path) -> Option<((u16, u16, u16, u16), (u16, u16, u16, u16))> {
     use windows_sys::Win32::Storage::FileSystem::{
         GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
     };
@@ -295,19 +307,34 @@ pub fn file_version(path: &Path) -> Option<String> {
         {
             return None;
         }
-        // VS_FIXEDFILEINFO: dwFileVersionMS lives at byte 8, dwFileVersionLS at byte 12.
-        // Reading the two u32 values directly avoids depending on a bindgen struct layout.
+        // VS_FIXEDFILEINFO: dwFileVersionMS/LS 在 byte 8/12，dwProductVersionMS/LS
+        // 在 byte 16/20。直接按偏移读 u32，避免依赖 bindgen 结构体布局。
         let base = value_ptr as *const u8;
-        let ms = std::ptr::read_unaligned(base.add(8) as *const u32);
-        let ls = std::ptr::read_unaligned(base.add(12) as *const u32);
-        Some(format!(
-            "{}.{}.{}.{}",
-            (ms >> 16) & 0xffff,
-            ms & 0xffff,
-            (ls >> 16) & 0xffff,
-            ls & 0xffff
-        ))
+        let file_ms = std::ptr::read_unaligned(base.add(8) as *const u32);
+        let file_ls = std::ptr::read_unaligned(base.add(12) as *const u32);
+        let product_ms = std::ptr::read_unaligned(base.add(16) as *const u32);
+        let product_ls = std::ptr::read_unaligned(base.add(20) as *const u32);
+        let split = |ms: u32, ls: u32| {
+            (
+                ((ms >> 16) & 0xffff) as u16,
+                (ms & 0xffff) as u16,
+                ((ls >> 16) & 0xffff) as u16,
+                (ls & 0xffff) as u16,
+            )
+        };
+        Some((split(file_ms, file_ls), split(product_ms, product_ls)))
     }
+}
+
+pub fn file_version(path: &Path) -> Option<String> {
+    let (file, product) = fixed_versions(path)?;
+    // 产品版本就是市场号（2.3.1 / 2.5.0），只取前两段与 Nexus 上的「2.3」对齐；
+    // 取两段还能避开 2.21 这种把次版本当小数的坑。产品版本为 0 表示资源里没填，
+    // 这时才退回内部四段号，交给 gamever 的实测锚点判断。
+    if product.0 != 0 {
+        return Some(format!("{}.{}", product.0, product.1));
+    }
+    Some(format!("{}.{}.{}.{}", file.0, file.1, file.2, file.3))
 }
 
 pub fn read_game_language(root: &Path) -> Option<String> {

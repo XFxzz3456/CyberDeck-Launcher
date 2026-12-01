@@ -26,6 +26,8 @@ pub mod schema;
 pub mod modname;
 #[path = "../../src-tauri/src/store.rs"]
 pub mod store;
+#[path = "../../src-tauri/src/gamever.rs"]
+pub mod gamever;
 #[path = "../../src-tauri/src/game.rs"]
 pub mod game;
 #[path = "../../src-tauri/src/nxm.rs"]

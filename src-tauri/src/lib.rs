@@ -130,6 +130,26 @@ fn build_snapshot(store: &Store) -> AppResult<Snapshot> {
         }
     };
     let game_root = game.as_ref().map(|info| PathBuf::from(&info.root));
+    // 读法升级（内部四段号 → 产品版本）后，老状态里存的还是内部号。这里顺手换成
+    // 当前读到的市场号，只在"判定为同一版本"时替换：真更新时保留原值让熔断继续
+    // 挡着；不换的话内部号永远不会被刷新，下次真更新会被同版本判定漏掉。
+    if let Some(info) = &game {
+        if let Some(current) = info.version.as_deref() {
+            let previous = data.last_game_version.clone();
+            let refresh = match previous.as_deref() {
+                Some(prev) => {
+                    !prev.is_empty()
+                        && prev != current
+                        && !game::update_lock_active(Some(prev), Some(current))
+                }
+                None => false,
+            };
+            if refresh {
+                data.last_game_version = Some(current.to_string());
+                store.save(&data)?;
+            }
+        }
+    }
     let load_order = loadorder::build_view(&data, game_root.as_deref());
     let conflicts = installer::collect_conflicts(&data.mods);
     Ok(Snapshot {

@@ -51,22 +51,30 @@ check(/report\.risks\.push/.test(compatImpl), "风险只来自前置缺失/半�
 check(/healthy = report\.risks\.is_empty\(\)/.test(compatImpl), "无风险才算健康");
 check(/gamever::describe/.test(compatImpl), "目标版本走 gamever 映射，不直接回显内部号");
 
-// 5) 版本号映射：内部四段号必须换成社区叫法，且阈值表是数据不是逻辑。
+// 5) 版本号映射：**首选 exe 的产品版本**（CDPR 自己写的市场号），内部号锚点表
+//    只是产品版本缺失时的兜底，且必须精确匹配——按区间猜曾把 2.3.1 显示成 2.5。
 const gamever = read("src-tauri/src/gamever.rs");
-check(/INTERNAL_FLOORS/.test(gamever), "版本阈值表集中在 gamever.rs");
-check(/\(80, "2\.5"\)/.test(gamever), "2.5 桶按 3.0.80 起算");
+const gameRs = read("src-tauri/src/game.rs");
+check(/INTERNAL_ANCHORS/.test(gamever), "内部号锚点表集中在 gamever.rs");
+check(/\(80, "2\.3"\)/.test(gamever), "3.0.80 对应 2.3.1（本机实测产品版本）");
+check(
+  /find\(\|\(floor, _\)\| \*floor == patch\)/.test(gamever),
+  "锚点精确匹配，不按 patch >= floor 猜区间",
+);
+check(/dwProductVersionMS|read\(16\)/.test(gameRs), "读 exe 的产品版本固定号");
+check(/if product\.0 != 0/.test(gameRs), "产品版本优先，缺失才退回内部号");
 check(/LEGACY_LABEL/.test(gamever), "过老版本有明确兜底标签，不退化成前三段");
 check(/UNKNOWN_LABEL/.test(gamever), "认不出来时给未知，不猜");
 
-// 5b) 前后端阈值表必须逐项一致 —— 两边查表结果不同会出现「侧栏说 2.5、
+// 5b) 前后端锚点表必须逐项一致 —— 两边查表结果不同会出现「侧栏说 2.3、
 //     诊断说别的」这种鬼故事。这里直接把两张表抽出来做全等比较。
-const rustFloors = [...gamever.matchAll(/\((\d+), "([0-9.]+)"\)/g)].map((m) => `${m[1]}:${m[2]}`);
-const tsFloors = [
+const rustAnchors = [...gamever.matchAll(/\((\d+), "([0-9.]+)"\)/g)].map((m) => `${m[1]}:${m[2]}`);
+const tsAnchors = [
   ...read("src/lib/gameVersion.ts").matchAll(/\{ patch: (\d+), label: "([0-9.]+)" \}/g),
 ].map((m) => `${m[1]}:${m[2]}`);
 check(
-  rustFloors.length >= 3 && rustFloors.join(",") === tsFloors.join(","),
-  `前后端版本阈值表一致（rust=${rustFloors.join(",")} / ts=${tsFloors.join(",")}）`,
+  rustAnchors.length >= 1 && rustAnchors.join(",") === tsAnchors.join(","),
+  `前后端版本锚点表一致（rust=${rustAnchors.join(",")} / ts=${tsAnchors.join(",")}）`,
 );
 
 // 6) 卡片不再渲染"未知"长列表，健康时只给绿色结论

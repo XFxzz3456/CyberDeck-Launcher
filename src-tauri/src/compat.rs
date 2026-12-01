@@ -330,12 +330,14 @@ mod tests {
         touch(&root.join("red4ext").join("plugins").join("TweakXL").join("TweakXL.dll"));
         touch(&root.join("red4ext").join("plugins").join("Codeware").join("Codeware.dll"));
 
-        let report = scan(Some(&root), Some("3.0.88.46235")).unwrap();
+        // 实际读到的是产品版本（2.3），内部号只在产品版本缺失时才出现；
+        // 这里用实测的内部号验证兜底路径也能给出正确标签。
+        let report = scan(Some(&root), Some("3.0.80.51928")).unwrap();
         assert_eq!(report.scanned, CORE_FRAMEWORKS.len());
         assert_eq!(report.frameworks.len(), CORE_FRAMEWORKS.len());
         assert!(report.risks.is_empty(), "齐全时不该有任何风险：{report:?}");
         assert!(report.healthy);
-        assert_eq!(report.target_label, "2.5");
+        assert_eq!(report.target_label, "2.3");
         assert!(report.target_matched);
         let _ = fs::remove_dir_all(root);
     }
