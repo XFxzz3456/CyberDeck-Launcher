@@ -25,7 +25,7 @@ mod deps;
 mod diagnostics;
 mod download_queue;
 mod game;
-mod game_perf;
+mod engine_tune;
 mod gamever;
 mod glossary;
 mod installer;
@@ -4118,21 +4118,23 @@ fn scan_archive_conflicts(store: State<'_, Store>) -> AppResult<archive_index::A
 }
 
 #[tauri::command]
-fn get_game_perf(store: State<'_, Store>) -> AppResult<game_perf::PerfView> {
-    game_perf::inspect(&store)
+fn get_engine_tune(store: State<'_, Store>) -> AppResult<engine_tune::EngineTuneView> {
+    engine_tune::inspect(&store)
 }
 
 #[tauri::command]
-fn apply_game_perf_preset(
-    store: State<'_, Store>,
-    preset: game_perf::PerfPreset,
-) -> AppResult<game_perf::PerfApplyResult> {
-    game_perf::apply(&store, preset)
+fn apply_engine_tune(store: State<'_, Store>) -> AppResult<engine_tune::EngineTuneView> {
+    engine_tune::apply(&store)
 }
 
 #[tauri::command]
-fn revert_game_perf(store: State<'_, Store>) -> AppResult<game_perf::PerfView> {
-    game_perf::revert(&store)
+fn remove_engine_tune(store: State<'_, Store>) -> AppResult<engine_tune::EngineTuneView> {
+    engine_tune::remove(&store)
+}
+
+#[tauri::command]
+fn get_system_perf(store: State<'_, Store>) -> AppResult<engine_tune::SystemPerfView> {
+    engine_tune::system_perf(&store)
 }
 
 #[tauri::command]
@@ -5238,9 +5240,10 @@ pub fn run() {
             read_log_tail,
             get_diagnostics,
             scan_archive_conflicts,
-            get_game_perf,
-            apply_game_perf_preset,
-            revert_game_perf,
+            get_engine_tune,
+            apply_engine_tune,
+            remove_engine_tune,
+            get_system_perf,
             create_backup,
             restore_original,
             inspect_launch,

@@ -42,9 +42,8 @@ import type {
   DependencyReport,
   ArchiveConflictScan,
   DiagnosticsReport,
-  GamePerfApplyResult,
-  GamePerfPreset,
-  GamePerfView,
+  EngineTuneView,
+  SystemPerfView,
   FrameworkStatus,
   GameInfo,
   InstallOutcome,
@@ -2010,16 +2009,20 @@ export const mockApi = {
     return { scanned: 0, skipped: 0, conflicts: [], warnings: [] };
   },
 
-  async getGamePerf(): Promise<GamePerfView> {
-    return { path: "", exists: false, version: null, options: [], warnings: [], backupExists: false, activePreset: null };
+  async getEngineTune(): Promise<EngineTuneView> {
+    return { installed: false, path: "", content: "", warnings: [] };
   },
 
-  async applyGamePerfPreset(_preset: GamePerfPreset): Promise<GamePerfApplyResult> {
-    return { view: await this.getGamePerf(), changed: [] };
+  async applyEngineTune(): Promise<EngineTuneView> {
+    return this.getEngineTune();
   },
 
-  async revertGamePerf(): Promise<GamePerfView> {
-    return this.getGamePerf();
+  async removeEngineTune(): Promise<EngineTuneView> {
+    return this.getEngineTune();
+  },
+
+  async getSystemPerf(): Promise<SystemPerfView> {
+    return { checks: [], shaderCacheBytes: 0, shaderCachePath: "" };
   },
 
 

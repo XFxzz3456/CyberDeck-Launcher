@@ -30,9 +30,8 @@ import type {
   DeployReport,
   ArchiveConflictScan,
   DiagnosticsReport,
-  GamePerfApplyResult,
-  GamePerfPreset,
-  GamePerfView,
+  EngineTuneView,
+  SystemPerfView,
   DeepScanRef,
   DeepScanReport,
   AiActionReport,
@@ -1061,23 +1060,24 @@ export const api = {
     return call<ArchiveConflictScan>("scan_archive_conflicts");
   },
 
-  async getGamePerf(): Promise<GamePerfView> {
-    if (!isTauri) {
-      return { path: "", exists: false, version: null, options: [], warnings: ["演示模式不读取游戏设置。"], backupExists: false, activePreset: null };
-    }
-    return call<GamePerfView>("get_game_perf");
+  async getEngineTune(): Promise<EngineTuneView> {
+    if (!isTauri) return { installed: false, path: "", content: "", warnings: ["演示模式不读取游戏配置。"] };
+    return call<EngineTuneView>("get_engine_tune");
   },
 
-  async applyGamePerfPreset(preset: GamePerfPreset): Promise<GamePerfApplyResult> {
-    if (!isTauri) {
-      return { view: await this.getGamePerf(), changed: [] };
-    }
-    return call<GamePerfApplyResult>("apply_game_perf_preset", { preset });
+  async applyEngineTune(): Promise<EngineTuneView> {
+    if (!isTauri) return this.getEngineTune();
+    return call<EngineTuneView>("apply_engine_tune");
   },
 
-  async revertGamePerf(): Promise<GamePerfView> {
-    if (!isTauri) return this.getGamePerf();
-    return call<GamePerfView>("revert_game_perf");
+  async removeEngineTune(): Promise<EngineTuneView> {
+    if (!isTauri) return this.getEngineTune();
+    return call<EngineTuneView>("remove_engine_tune");
+  },
+
+  async getSystemPerf(): Promise<SystemPerfView> {
+    if (!isTauri) return { checks: [], shaderCacheBytes: 0, shaderCachePath: "" };
+    return call<SystemPerfView>("get_system_perf");
   },
 
 

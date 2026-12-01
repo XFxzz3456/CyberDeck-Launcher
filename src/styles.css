@@ -19298,30 +19298,15 @@ body::before {
   font-size: 7.5px;
 }
 
-/* ══ 游戏性能面板（A+B） ══ */
-.game-perf-panel .panel-head-actions {
+
+/* ══ 引擎优化面板（C+D） ══ */
+.engine-tune-panel .panel-head-actions {
   display: inline-flex;
   align-items: center;
   gap: 8px;
 }
 
-.game-perf-panel .panel-toggle {
-  width: auto;
-  padding: 0 8px;
-  gap: 5px;
-  font-size: 9px;
-  font-family: var(--mono);
-}
-
-.game-perf-panel .panel-toggle svg:last-of-type {
-  transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.game-perf-panel:not(.is-collapsed) .panel-toggle svg:last-of-type {
-  transform: rotate(90deg);
-}
-
-.game-perf-badge {
+.engine-tune-badge {
   font-family: var(--mono);
   font-size: 9px;
   color: var(--neon-blue, var(--accent-text));
@@ -19329,74 +19314,101 @@ body::before {
   padding: 2px 6px;
 }
 
-.game-perf-actions {
+.engine-tune-panel .panel-toggle {
+  width: auto;
+  padding: 0 8px;
+  gap: 5px;
+  font-size: 9px;
+  font-family: var(--mono);
+}
+
+.engine-tune-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
   margin: 10px 0 6px;
 }
 
-.game-perf-warning {
+.engine-tune-warning {
   color: var(--warn, #ffb454);
   font-size: 11px;
 }
 
-.game-perf-note {
+.engine-tune-note {
   margin: 4px 0 10px;
   font-size: 10.5px;
   color: var(--muted-2);
 }
 
-.game-perf-changes {
-  padding: 8px 10px;
-  margin-bottom: 8px;
-  border: 1px solid rgba(var(--accent-rgb), 0.3);
-  background: rgba(var(--accent-rgb), 0.05);
-  font-size: 10.5px;
-}
-
-.game-perf-changes strong {
-  color: var(--accent-text);
-  font-family: var(--mono);
-  font-size: 9px;
-}
-
-.game-perf-changes ul {
-  margin: 5px 0 0;
-  padding-left: 16px;
-}
-
-.game-perf-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 4px 10px;
-}
-
-.game-perf-row {
+.engine-tune-file {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-  padding: 3px 0;
-  border-bottom: 1px solid var(--line-soft);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.engine-tune-file code {
+  color: var(--text-2);
   font-size: 10px;
 }
 
-.game-perf-row code {
-  color: var(--text-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.game-perf-value {
-  margin-left: auto;
+.engine-tune-raw-toggle {
+  border: 1px solid var(--line);
+  background: transparent;
   color: var(--accent-text);
-  font-family: var(--mono);
+  cursor: pointer;
+  font-size: 9px;
+  padding: 2px 6px;
 }
 
-.game-perf-group {
-  color: var(--muted-2);
+.engine-tune-file pre {
+  flex: 1 0 100%;
+  margin: 6px 0 0;
+  padding: 8px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--line);
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 9.5px;
+  color: var(--text-2);
+  white-space: pre-wrap;
+}
+
+.engine-tune-subtitle {
+  margin: 12px 0 6px;
+  font-size: 10.5px;
+  color: var(--text-2);
+}
+
+.engine-tune-checks {
+  display: grid;
+  gap: 6px;
+}
+
+.engine-tune-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--line-soft);
+  background: rgba(var(--accent-rgb), 0.03);
+  font-size: 10.5px;
+}
+
+.engine-tune-check-icon {
+  flex: 0 0 auto;
+  color: var(--muted-2);
+}
+
+.engine-tune-check.check-ok .engine-tune-check-icon { color: var(--ok); }
+.engine-tune-check.check-warn .engine-tune-check-icon { color: var(--warn, #ffb454); }
+.engine-tune-check.check-info .engine-tune-check-icon { color: var(--cyan); }
+
+.engine-tune-check strong {
+  color: var(--text);
+}
+
+.engine-tune-check p {
+  margin: 3px 0 0;
+  color: var(--muted-2);
 }

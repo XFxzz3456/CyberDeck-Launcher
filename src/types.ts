@@ -624,31 +624,26 @@ export interface ArchiveConflictScan {
   warnings: string[];
 }
 
-/** 2077 性能体检与预设（A+B）。 */
-export interface GamePerfOption {
-  group: string;
-  key: string;
-  value: string;
-  defaultValue: string | null;
-  kind: string;
-}
-
-export interface GamePerfView {
+/** 2077 引擎流送/内存配置（C）+ 系统性能检测（D）。 */
+export interface EngineTuneView {
+  installed: boolean;
   path: string;
-  exists: boolean;
-  version: number | null;
-  options: GamePerfOption[];
+  content: string;
   warnings: string[];
-  backupExists: boolean;
-  activePreset: string | null;
 }
 
-export interface GamePerfApplyResult {
-  view: GamePerfView;
-  changed: string[];
+export interface SysCheck {
+  id: string;
+  title: string;
+  status: "ok" | "warn" | "info";
+  detail: string;
 }
 
-export type GamePerfPreset = "smooth" | "quality";
+export interface SystemPerfView {
+  checks: SysCheck[];
+  shaderCacheBytes: number;
+  shaderCachePath: string;
+}
 
 export interface DiagnosticsReport {
   generatedAt: string;
