@@ -43,6 +43,7 @@ import { api } from "../lib/api";
 import { t } from "../i18n";
 import { Badge, ConfirmDialog, Spinner } from "./ui";
 import { AiDiagnosisPanel } from "./AiDiagnosisPanel";
+import { GamePerfPanel } from "./GamePerfPanel";
 
 /** 版本串本身带 v 时不要再拼一次，否则会渲染成 `vv0.9.0`。 */
 function withV(version: string): string {
@@ -432,6 +433,8 @@ export function DiagnosticsView({
         // 动作执行完（启用态/加载顺序变了）立刻重拉整份诊断，别让界面说谎。
         onAfterAction={onRefresh}
       />
+
+      <GamePerfPanel onError={onError} />
 
       <div className="diagnostics-grid">
         <div className="diagnostics-main">

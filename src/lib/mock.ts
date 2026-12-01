@@ -42,6 +42,9 @@ import type {
   DependencyReport,
   ArchiveConflictScan,
   DiagnosticsReport,
+  GamePerfApplyResult,
+  GamePerfPreset,
+  GamePerfView,
   FrameworkStatus,
   GameInfo,
   InstallOutcome,
@@ -2006,6 +2009,19 @@ export const mockApi = {
     await sleep(300);
     return { scanned: 0, skipped: 0, conflicts: [], warnings: [] };
   },
+
+  async getGamePerf(): Promise<GamePerfView> {
+    return { path: "", exists: false, version: null, options: [], warnings: [], backupExists: false, activePreset: null };
+  },
+
+  async applyGamePerfPreset(_preset: GamePerfPreset): Promise<GamePerfApplyResult> {
+    return { view: await this.getGamePerf(), changed: [] };
+  },
+
+  async revertGamePerf(): Promise<GamePerfView> {
+    return this.getGamePerf();
+  },
+
 
   async createBackup(): Promise<BackupInfo> {
     await sleep(500);

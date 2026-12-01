@@ -30,6 +30,9 @@ import type {
   DeployReport,
   ArchiveConflictScan,
   DiagnosticsReport,
+  GamePerfApplyResult,
+  GamePerfPreset,
+  GamePerfView,
   DeepScanRef,
   DeepScanReport,
   AiActionReport,
@@ -1057,6 +1060,26 @@ export const api = {
     }
     return call<ArchiveConflictScan>("scan_archive_conflicts");
   },
+
+  async getGamePerf(): Promise<GamePerfView> {
+    if (!isTauri) {
+      return { path: "", exists: false, version: null, options: [], warnings: ["演示模式不读取游戏设置。"], backupExists: false, activePreset: null };
+    }
+    return call<GamePerfView>("get_game_perf");
+  },
+
+  async applyGamePerfPreset(preset: GamePerfPreset): Promise<GamePerfApplyResult> {
+    if (!isTauri) {
+      return { view: await this.getGamePerf(), changed: [] };
+    }
+    return call<GamePerfApplyResult>("apply_game_perf_preset", { preset });
+  },
+
+  async revertGamePerf(): Promise<GamePerfView> {
+    if (!isTauri) return this.getGamePerf();
+    return call<GamePerfView>("revert_game_perf");
+  },
+
 
   async createBackup(): Promise<BackupInfo> {
     if (!isTauri) return mockApi.createBackup();

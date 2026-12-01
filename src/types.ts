@@ -624,6 +624,32 @@ export interface ArchiveConflictScan {
   warnings: string[];
 }
 
+/** 2077 性能体检与预设（A+B）。 */
+export interface GamePerfOption {
+  group: string;
+  key: string;
+  value: string;
+  defaultValue: string | null;
+  kind: string;
+}
+
+export interface GamePerfView {
+  path: string;
+  exists: boolean;
+  version: number | null;
+  options: GamePerfOption[];
+  warnings: string[];
+  backupExists: boolean;
+  activePreset: string | null;
+}
+
+export interface GamePerfApplyResult {
+  view: GamePerfView;
+  changed: string[];
+}
+
+export type GamePerfPreset = "smooth" | "quality";
+
 export interface DiagnosticsReport {
   generatedAt: string;
   game: GameInfo | null;

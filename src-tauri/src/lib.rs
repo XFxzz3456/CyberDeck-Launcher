@@ -25,6 +25,7 @@ mod deps;
 mod diagnostics;
 mod download_queue;
 mod game;
+mod game_perf;
 mod gamever;
 mod glossary;
 mod installer;
@@ -4117,6 +4118,24 @@ fn scan_archive_conflicts(store: State<'_, Store>) -> AppResult<archive_index::A
 }
 
 #[tauri::command]
+fn get_game_perf(store: State<'_, Store>) -> AppResult<game_perf::PerfView> {
+    game_perf::inspect(&store)
+}
+
+#[tauri::command]
+fn apply_game_perf_preset(
+    store: State<'_, Store>,
+    preset: game_perf::PerfPreset,
+) -> AppResult<game_perf::PerfApplyResult> {
+    game_perf::apply(&store, preset)
+}
+
+#[tauri::command]
+fn revert_game_perf(store: State<'_, Store>) -> AppResult<game_perf::PerfView> {
+    game_perf::revert(&store)
+}
+
+#[tauri::command]
 fn create_backup(store: State<'_, Store>) -> AppResult<BackupInfo> {
     let mut data = store.data.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let game = current_game(&data)?;
@@ -5219,6 +5238,9 @@ pub fn run() {
             read_log_tail,
             get_diagnostics,
             scan_archive_conflicts,
+            get_game_perf,
+            apply_game_perf_preset,
+            revert_game_perf,
             create_backup,
             restore_original,
             inspect_launch,
