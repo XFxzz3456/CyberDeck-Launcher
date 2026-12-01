@@ -1080,6 +1080,11 @@ export const api = {
     return call<SystemPerfView>("get_system_perf");
   },
 
+  async openSystemPanel(kind: string): Promise<void> {
+    if (!isTauri) return;
+    return call<void>("open_system_panel", { kind });
+  },
+
 
   async createBackup(): Promise<BackupInfo> {
     if (!isTauri) return mockApi.createBackup();

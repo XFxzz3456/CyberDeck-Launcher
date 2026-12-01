@@ -2025,6 +2025,10 @@ export const mockApi = {
     return { checks: [], shaderCacheBytes: 0, shaderCachePath: "" };
   },
 
+  async openSystemPanel(_kind: string): Promise<void> {
+    return;
+  },
+
 
   async createBackup(): Promise<BackupInfo> {
     await sleep(500);

@@ -19393,8 +19393,30 @@ body::before {
 .engine-tune-check.check-warn .engine-tune-check-icon { color: var(--warn, #ffb454); }
 .engine-tune-check.check-info .engine-tune-check-icon { color: var(--cyan); }
 
+.engine-tune-check-copy {
+  min-width: 0;
+}
+
 .engine-tune-check strong {
   color: var(--text);
+}
+
+.engine-tune-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+  padding: 2px 7px;
+  border: 1px solid rgba(var(--neon-blue-rgb, 92, 224, 245), 0.5);
+  background: rgba(var(--neon-blue-rgb, 92, 224, 245), 0.08);
+  color: var(--neon-blue, var(--accent-text));
+  font-size: 9px;
+  font-family: var(--mono);
+  cursor: pointer;
+}
+
+.engine-tune-action:hover {
+  background: rgba(var(--neon-blue-rgb, 92, 224, 245), 0.18);
 }
 
 .engine-tune-check p {

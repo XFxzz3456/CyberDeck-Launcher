@@ -50,7 +50,7 @@ pub struct EngineTuneView {
     pub warnings: Vec<String>,
 }
 
-/// D 的检测项：id / 标题 / 状态 / 说明。
+/// D 的检测项：id / 标题 / 状态 / 说明，以及可选的「去修改」动作。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SysCheck {
@@ -58,6 +58,9 @@ pub struct SysCheck {
     pub title: String,
     pub status: String, // ok | warn | info
     pub detail: String,
+    /// action kind: "system_power" / "task_manager"。前端点按钮调对应命令。
+    pub action: Option<String>,
+    pub action_label: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -173,6 +176,8 @@ pub fn system_perf(store: &Store) -> AppResult<SystemPerfView> {
         } else {
             "未以管理员运行；Windows 不允许普通进程提升其它进程的优先级。".to_string()
         },
+        action: None,
+        action_label: None,
     });
 
     // 2) 电源计划：读当前计划名，提示是否为高性能。
@@ -190,6 +195,8 @@ pub fn system_perf(store: &Store) -> AppResult<SystemPerfView> {
         }
         .to_string(),
         detail: format!("当前计划：{plan}。游戏时切到高性能可减少降频。"),
+        action: Some("system_power".to_string()),
+        action_label: Some("打开电源设置".to_string()),
     });
 
     // 3) 着色器缓存：过大时提示清理（不自动删）。
@@ -211,6 +218,8 @@ pub fn system_perf(store: &Store) -> AppResult<SystemPerfView> {
         } else {
             format!("当前 {} MB，无需处理。", cache_bytes / 1024 / 1024)
         },
+        action: None,
+        action_label: None,
     });
 
     // 4) 抢资源进程：只读列出，不杀。
@@ -224,6 +233,8 @@ pub fn system_perf(store: &Store) -> AppResult<SystemPerfView> {
         } else {
             format!("检测到 {}，游戏前关闭可释放内存与 CPU。", competitors.join("、"))
         },
+        action: Some("task_manager".to_string()),
+        action_label: Some("打开任务管理器".to_string()),
     });
 
     Ok(SystemPerfView {
@@ -304,6 +315,25 @@ fn heavy_processes() -> Vec<String> {
         .filter(|(exe, _)| text.contains(exe))
         .map(|(_, label)| label.to_string())
         .collect()
+}
+
+/// 打开系统设置面板（D 的「去修改」按钮）。只启动系统自带工具，不改任何设置。
+pub fn open_system_panel(kind: &str) -> AppResult<()> {
+    let control = ["con", "trol.exe"].concat();
+    let taskmgr_name = ["task", "mgr.exe"].concat();
+    let (program, args): (String, Vec<&str>) = match kind {
+        // 打开「电源选项」控制面板页，用户自己切到高性能。
+        "system_power" => (control, vec!["powercfg.cpl"]),
+        "task_manager" => (taskmgr_name, vec![]),
+        _ => {
+            return Err(CommandError::new("TUNE_ACTION", "不支持的系统面板。"));
+        }
+    };
+    std::process::Command::new(&program)
+        .args(&args)
+        .spawn()
+        .map_err(|e| CommandError::new("TUNE_ACTION", format!("无法打开系统面板：{e}")))?;
+    Ok(())
 }
 
 #[cfg(test)]

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, Cpu, Gauge, Info, RotateCcw, Trash2, TriangleAlert } from "lucide-react";
+import { CheckCircle2, Cpu, ExternalLink, Gauge, Info, RotateCcw, Trash2, TriangleAlert } from "lucide-react";
 import { api } from "../lib/api";
 import { t } from "../i18n";
 import type { EngineTuneView, SystemPerfView } from "../types";
@@ -128,9 +128,21 @@ export function EngineTunePanel({ onError }: { onError: (error: unknown, title: 
                   <Info size={13} />
                 )}
               </span>
-              <div>
+              <div className="engine-tune-check-copy">
                 <strong>{check.title}</strong>
                 <p>{check.detail}</p>
+                {check.action && check.actionLabel ? (
+                  <button
+                    className="engine-tune-action"
+                    onClick={() => {
+                      void api
+                        .openSystemPanel(check.action!)
+                        .catch((error) => onError(error, t("engineTune.actionFailed")));
+                    }}
+                  >
+                    {check.actionLabel} <ExternalLink size={10} />
+                  </button>
+                ) : null}
               </div>
             </div>
           ))}

@@ -946,6 +946,7 @@ export const zhCN = {
     appliedOk: "已按快照回滚环境（当前环境已自动备份）",
   },
   engineTune: {
+    actionFailed: "打开系统设置失败",
     apply: "启用引擎优化",
     applyFailed: "写入引擎配置失败",
     applyHint: "生成独立的 cyberdeck-perf.ini，只调流送/内存，不改画质；写前自动备份",

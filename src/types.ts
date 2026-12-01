@@ -637,6 +637,8 @@ export interface SysCheck {
   title: string;
   status: "ok" | "warn" | "info";
   detail: string;
+  action: string | null;
+  actionLabel: string | null;
 }
 
 export interface SystemPerfView {

@@ -4138,6 +4138,11 @@ fn get_system_perf(store: State<'_, Store>) -> AppResult<engine_tune::SystemPerf
 }
 
 #[tauri::command]
+fn open_system_panel(kind: String) -> AppResult<()> {
+    engine_tune::open_system_panel(&kind)
+}
+
+#[tauri::command]
 fn create_backup(store: State<'_, Store>) -> AppResult<BackupInfo> {
     let mut data = store.data.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let game = current_game(&data)?;
@@ -5244,6 +5249,7 @@ pub fn run() {
             apply_engine_tune,
             remove_engine_tune,
             get_system_perf,
+            open_system_panel,
             create_backup,
             restore_original,
             inspect_launch,
