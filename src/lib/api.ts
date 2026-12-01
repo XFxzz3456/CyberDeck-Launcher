@@ -1076,7 +1076,7 @@ export const api = {
   },
 
   async getSystemPerf(): Promise<SystemPerfView> {
-    if (!isTauri) return { checks: [], shaderCacheBytes: 0, shaderCachePath: "" };
+    if (!isTauri) return mockApi.getSystemPerf();
     return call<SystemPerfView>("get_system_perf");
   },
 
