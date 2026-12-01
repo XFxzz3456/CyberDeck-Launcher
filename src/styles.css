@@ -19079,12 +19079,6 @@ body::before {
   box-shadow: 0 0 8px rgba(var(--neon-blue-rgb), 0.7);
 }
 
-/* 主按钮图标：蓝色高亮 */
-:root[data-theme="arasaka2077"] .btn-primary svg {
-  color: var(--neon-blue);
-  filter: drop-shadow(0 0 4px rgba(var(--neon-blue-rgb), 0.55));
-}
-
 /* 面板四角 L 型装饰线（上左 + 下右），十字感 */
 :root[data-theme="arasaka2077"] .panel::after {
   content: "";
