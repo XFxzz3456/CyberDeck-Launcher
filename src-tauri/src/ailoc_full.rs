@@ -38,6 +38,10 @@ pub enum CarrierKind {
     Archive,
     Lua,
     Reds,
+    /// 独立 .inkwidget 资源（不在 .archive 内），按文本载体处理。
+    InkWidget,
+    /// TweakXL 的 .tweak / .yaml / .yml 表驱动文案。
+    Tweak,
 }
 
 #[derive(Debug, Clone)]
@@ -70,6 +74,8 @@ pub fn collect_carriers(staging: &Path) -> Vec<Carrier> {
             "archive" => CarrierKind::Archive,
             "lua" => CarrierKind::Lua,
             "reds" | "redscript" => CarrierKind::Reds,
+            "inkwidget" => CarrierKind::InkWidget,
+            "tweak" | "yaml" | "yml" => CarrierKind::Tweak,
             _ => continue,
         };
         let rel = item
@@ -316,7 +322,12 @@ fn pack(cli: &Path, source: &Path, output: &Path) -> Result<(), String> {
 
 /// 只取「显示类赋值」的字符串，避免把用于逻辑比较的键翻成中文。
 fn display_regex(kind: CarrierKind) -> &'static Regex {
-    if kind == CarrierKind::Reds { &REDS_DISPLAY_RE } else { &INI_DISPLAY_RE }
+    if kind == CarrierKind::Reds {
+        &REDS_DISPLAY_RE
+    } else {
+        // Lua / InkWidget / TweakXL 都以 `key = "text"` 或 `key: "text"` 形式出现。
+        &INI_DISPLAY_RE
+    }
 }
 
 /// 两条都是编译期常量，用 LazyLock 只编译一次，避免每次调用都 expect。
@@ -324,7 +335,8 @@ static REDS_DISPLAY_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?i)\blet\s+\w*(text|label|message|title|desc|name|caption)\w*\s*=\s*(?:"([^"\\]*)"|'([^'\\]*)')"#).expect("静态 reds 正则应可编译")
 });
 static INI_DISPLAY_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?i)\b(label|name|title|text|description|tooltip|hint|category|option|display|caption|button)\s*=\s*(?:"([^"\\]*)"|'([^'\\]*)')"#).expect("静态 ini 正则应可编译")
+    // `=` 覆盖 Lua/ini，`=` 或 `:` 覆盖 TweakXL yaml、inkwidget 序列化文本。
+    Regex::new(r#"(?i)\b(label|name|title|text|description|tooltip|hint|category|option|display|caption|button)\s*[:=]\s*(?:"([^"\\]*)"|'([^'\\]*)')"#).expect("静态 ini 正则应可编译")
 });
 
 /// 代码里把文本当判断键的位置：`== "x"` / `~= "x"` / `!= "x"` /
@@ -424,7 +436,6 @@ pub fn display_strings(content: &str, kind: CarrierKind) -> Vec<String> {
 
 /// 因为同时出现在比较位置而被跳过的显示文本，按字典序去重。
 /// 供界面展示「这条为什么没翻」，也供单测锁定行为。
-#[allow(dead_code)]
 pub fn skipped_comparison_texts(content: &str, kind: CarrierKind) -> Vec<String> {
     let re = display_regex(kind);
     let guarded = comparison_literals(content);
@@ -851,12 +862,25 @@ pub fn emit_overlays(
                 }
                 archive_works.push(work);
             }
-            CarrierKind::Lua | CarrierKind::Reds => {
+            CarrierKind::Lua
+            | CarrierKind::Reds
+            | CarrierKind::InkWidget
+            | CarrierKind::Tweak => {
                 match fs::read_to_string(&source) {
                     Ok(content) => {
                         for text in display_strings(&content, carrier.kind) {
                             if !texts.contains(&text) {
                                 texts.push(text);
+                            }
+                        }
+                        // P0「待确认」态：这些文本既是显示文案又被代码当判断键，
+                        // 已跳过不翻（翻了会让菜单判断失配）。显式回显让用户知道原因。
+                        for text in skipped_comparison_texts(&content, carrier.kind) {
+                            if outcome.warnings.len() < 40 {
+                                outcome.warnings.push(format!(
+                                    "[待确认] {} 中的「{}」同时用于代码判断，未翻译",
+                                    carrier.rel, text
+                                ));
                             }
                         }
                         script_works.push((carrier.clone(), content));
@@ -1035,6 +1059,43 @@ pub fn emit_overlays(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn collects_inkwidget_and_tweakxl_carriers() {
+        let root = std::env::temp_dir().join(format!(
+            "cdl-carrier-test-{}-{}",
+            std::process::id(),
+            std::sync::atomic::AtomicU64::new(0).fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
+        fs::create_dir_all(root.join("r6/scripts")).unwrap();
+        fs::write(root.join("r6/scripts/ui.inkwidget"), b"x").unwrap();
+        fs::write(root.join("r6/scripts/items.tweak"), b"x").unwrap();
+        fs::write(root.join("r6/scripts/locales.yaml"), b"x").unwrap();
+        let carriers = collect_carriers(&root);
+        let kinds: Vec<_> = carriers.iter().map(|c| c.kind).collect();
+        assert!(kinds.contains(&CarrierKind::InkWidget));
+        assert!(kinds.contains(&CarrierKind::Tweak));
+        assert_eq!(kinds.iter().filter(|k| **k == CarrierKind::Tweak).count(), 2);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn comparison_key_texts_are_reported_as_pending() {
+        let lua = r#"label = "Ready"
+if mode == "Ready" then return end"#;
+        let pending = skipped_comparison_texts(lua, CarrierKind::Lua);
+        assert!(pending.contains(&"Ready".to_string()));
+        assert!(!display_strings(lua, CarrierKind::Lua).contains(&"Ready".to_string()));
+    }
+
+    #[test]
+    fn tweak_yaml_colon_style_texts_are_extracted() {
+        let yaml = "label: \"Equip Slot\"\ntooltip: 'Use Item'\n";
+        let texts = display_strings(yaml, CarrierKind::Tweak);
+        assert!(texts.contains(&"Equip Slot".to_string()), "YAML 冒号风格应被提取");
+        assert!(texts.contains(&"Use Item".to_string()));
+    }
+
 
     #[test]
     fn cr2w_roundtrip_keeps_keys_and_replaces_only_variants() {
