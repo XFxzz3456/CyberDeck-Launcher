@@ -19267,8 +19267,14 @@ body::before {
 }
 
 :root[data-theme="arasaka2077"] .logo-copy strong::before {
-  content: "ARASAKA";
-  font-size: 14px;
+  content: "";
+  display: block;
+  width: 126px;
+  height: 18px;
+  margin: 2px 0 3px;
+  background: #fff;
+  -webkit-mask: url("/theme-assets/arasaka-wordmark.svg") left center / contain no-repeat;
+  mask: url("/theme-assets/arasaka-wordmark.svg") left center / contain no-repeat;
 }
 
 :root[data-theme="arasaka2077"] .logo-copy span::before {
