@@ -946,6 +946,8 @@ export const zhCN = {
     appliedOk: "已按快照回滚环境（当前环境已自动备份）",
   },
   gamePerf: {
+    collapse: "收起",
+    expand: "展开",
     active: "当前预设：{preset}",
     applyFailed: "应用性能预设失败",
     applyNote: "只改游戏官方支持的设置项；写入前会自动备份，可一键恢复。需重启游戏生效。",

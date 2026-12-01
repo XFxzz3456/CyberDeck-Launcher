@@ -19294,6 +19294,22 @@ body::before {
   gap: 8px;
 }
 
+.game-perf-panel .panel-toggle {
+  width: auto;
+  padding: 0 8px;
+  gap: 5px;
+  font-size: 9px;
+  font-family: var(--mono);
+}
+
+.game-perf-panel .panel-toggle svg:last-of-type {
+  transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.game-perf-panel:not(.is-collapsed) .panel-toggle svg:last-of-type {
+  transform: rotate(90deg);
+}
+
 .game-perf-badge {
   font-family: var(--mono);
   font-size: 9px;

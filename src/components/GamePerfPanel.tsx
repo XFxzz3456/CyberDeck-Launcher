@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Gauge, RotateCcw, Sparkles, Zap } from "lucide-react";
+import { ChevronRight, Gauge, RotateCcw, Sparkles, Zap } from "lucide-react";
 import { api } from "../lib/api";
 import { t } from "../i18n";
 import type { GamePerfPreset, GamePerfView } from "../types";
@@ -10,7 +10,7 @@ export function GamePerfPanel({ onError }: { onError: (error: unknown, title: st
   const [view, setView] = useState<GamePerfView | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState<GamePerfPreset | "revert" | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [changes, setChanges] = useState<string[]>([]);
 
   const load = async () => {
@@ -80,6 +80,8 @@ export function GamePerfPanel({ onError }: { onError: (error: unknown, title: st
             title={t("gamePerf.toggleHint")}
           >
             <Gauge size={12} />
+            <ChevronRight size={12} />
+            <span>{open ? t("gamePerf.collapse") : t("gamePerf.expand")}</span>
           </button>
         </div>
       </div>
