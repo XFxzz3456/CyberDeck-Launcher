@@ -18970,17 +18970,6 @@ body::before {
   mask-position: center;
 }
 
-:root[data-theme="arasaka2077"] .app-body {
-  position: relative;
-  z-index: 1;
-}
-
-/* 3) 内容层抬到水印之上，保证可读 */
-:root[data-theme="arasaka2077"] .content > * {
-  position: relative;
-  z-index: 1;
-}
-
 /* 4) 面板：细红描边 + 顶部仪表刻度线 */
 :root[data-theme="arasaka2077"] .panel {
   border-color: var(--line);
