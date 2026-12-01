@@ -81,6 +81,7 @@
 
 ### 变更
 
+- **游戏性能优化（A+B）**：诊断页新增「游戏性能 · 赛博朋克 2077」面板。A 只读体检从 `%LOCALAPPDATA%\CD Projekt Red\Cyberpunk 2077\UserSettings.json` 展示 18 项真实设置（2.31 的 engine ini 已无隐藏键，旧 ConfigOverhaul 方案失效）；B 提供流畅/画质两档预设 + 整文件备份回滚，路径白名单、拒符号链接、限 4MB、只 patch 目标 key。调研见 `docs/RESEARCH-GAME-PERF-2026-12-01.md`。
 - Vortex 托管 mod 的开关加 `VORTEX` 角标与常驻提示：关闭只改标记、物理文件需到 Vortex 撤销部署；诊断新增「未受管框架/脚本文件」warning。
 - 详情抽屉部署清单默认折叠（技术信息分层）；折叠动画统一 0.38s 缓动 + 箭头回弹。
 - GitHub issue #9 / #12 关单，剩余增强拆为 #13 / #14。
@@ -89,7 +90,7 @@
 ### 验证
 
 - 门禁 **43/43 全绿**；`cargo test --lib` 426 passed / 2 ignored；`tsc --noEmit` 0 错误。
-- 新 exe：11,180,032 B，sha256 `53ae2122547167d92865c1181d6bf38e4076c5acee534475411aa2a2c3bf60a5`，PE 1.9.1。
+- 新 exe：11,180,032 B，sha256 `4376646685faf3a6a213dcf4e06cc3a724a199e8db073685bd30896896ed77a9`（19:13 重构建含游戏性能功能），PE 1.9.1。
 
 ### 已知边界
 
