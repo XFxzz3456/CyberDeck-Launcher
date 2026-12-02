@@ -434,7 +434,7 @@ export function AppearanceSettings({
             </>
           ) : (
             <p className="appearance-hint">
-              {t("appearance.cyberOnlyNote", { theme: active.name })}
+              {t("appearance.cyberOnlyNote", { theme: t(active.labelKey) })}
             </p>
           )}
 

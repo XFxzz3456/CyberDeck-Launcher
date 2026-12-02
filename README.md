@@ -142,13 +142,9 @@
 > 现在是「四套赛博预设 + 一套现代风」。历史上出现过的 `mono` / `daylight` 已下线，老配置会自动迁到 `modern`（详见 CHANGELOG 中 0.8.0 段）。
 > **只有 Modern 支持明暗切换**，赛博预设强制深色。
 
-| NCPD 经典 | NETRUNNER 冰蓝 |
+| NCPD 黄黑 | 荒坂暗红 |
 |---|---|
-| ![NCPD](docs/screenshots/ncpd.png) | ![Netrunner](docs/screenshots/netrunner.png) |
-
-| ARASAKA 2077 荒坂终端 | MILITECH 军用绿 |
-|---|---|
-| ![Arasaka 2077](docs/screenshots/arasaka2077.png) | ![Militech](docs/screenshots/militech.png) |
+| ![NCPD](docs/screenshots/ncpd.png) | ![Arasaka](docs/screenshots/arasaka2077.png) |
 
 | MODERN 现代 · 深色 | MODERN 现代 · 浅色 |
 |---|---|
@@ -174,7 +170,7 @@
 
 顶部先选**风格大类**：`Cyber`（赛博风）或 `Modern`（现代风）。
 
-- 选 Cyber 时下方出现四组预设色块，点一下就套用整组配色：**NCPD 经典黄黑 / ARASAKA 2077 荒坂终端 / NETRUNNER 冰蓝黑客 / MILITECH 军用绿**。
+- 选 Cyber 时下方出现两组预设色块，点一下就套用整组配色：**NCPD 黄黑 / 荒坂暗红**。
 - Cyber 保留切角、扫描线、选中走线与辉光；Modern 是纯色圆角，可在浅色 / 深色 / 跟随系统之间切换。
 - 再往下是**全量调色**：背景色、卡片底色、主文字色、强调色都能单独改，实时预览并保存到本机；对比度低于 3:1 时会提示「配色对比度过低」。
 - 字体：Rajdhani 标题 + Inter 正文 + JetBrains Mono 等宽，可换系统字体。

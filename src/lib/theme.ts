@@ -73,7 +73,7 @@ export const STYLE_PRESETS: StylePreset[] = [
   },
   {
     id: "arasaka2077",
-    name: "ARASAKA 2077",
+    name: "ARASAKA",
     labelKey: "theme.presets.arasaka2077.label",
     detailKey: "theme.presets.arasaka2077.detail",
     swatch: ["#e0483c", "#100708"],
