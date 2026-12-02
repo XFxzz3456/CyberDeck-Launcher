@@ -358,7 +358,7 @@ export const zhCN = {
     bgCropReset: "重置",
     scaleLabel: "界面缩放",
     splash: "启动动画",
-    splashDesc: "启动时的首帧动画，不超过 0.8 秒，点击任意处可跳过。关掉后直接进主界面。",
+    splashDesc: "启动时的首帧动画：荒坂主题约 1.7 秒（终端接入引导），其余主题 0.8 秒。点击任意处可跳过，关掉后直接进主界面。",
     scaleNote: "4K 用 110%，小屏用 90%",
     fontLabel: "字体",
     uiFontLabel: "全局字体",

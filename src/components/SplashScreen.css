@@ -75,3 +75,350 @@
     transition: none;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* 荒坂 2077 专属首帧：终端接入引导                                     */
+/*                                                                     */
+/* 与通用 splash 的区别：不做徽章扫光，改成一次"机器开机自检"——握手、验  */
+/* ICE、挂归档卷、读载入顺序、确认身份，最后 ACCESS GRANTED，整屏再用一道 */
+/* 擦除推上去。所有时长都乘 --motion-scale，跟动效速度滑块同一口径。      */
+/* ------------------------------------------------------------------ */
+
+.splash--arasaka {
+  /* 底色比主题 --bg 再压一层，让终端文字成为唯一高光。 */
+  background:
+    radial-gradient(ellipse at 50% 38%, rgba(var(--accent-rgb), 0.16), transparent 62%),
+    linear-gradient(180deg, #0d090b, var(--bg) 55%, #0b0709);
+  gap: 0;
+  overflow: hidden;
+}
+
+/* CRT 底噪：横向扫描线 + 四角暗角。静止不动——1.5 秒里画面再抖就显脏。 */
+.boot-crt {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.34) 0 1px,
+      transparent 1px 3px
+    );
+  opacity: 0.5;
+}
+
+.splash--arasaka::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 50%, transparent 42%, rgba(0, 0, 0, 0.55));
+}
+
+/* 一次从上往下的通电高光。 */
+.boot-sweep {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    to right,
+    transparent,
+    rgba(var(--neon-blue-rgb), 0.55) 22%,
+    rgba(var(--neon-blue-rgb), 0.75) 50%,
+    rgba(var(--neon-blue-rgb), 0.55) 78%,
+    transparent
+  );
+  box-shadow: 0 0 22px 3px rgba(var(--neon-blue-rgb), 0.22);
+  opacity: 0;
+  animation: boot-sweep calc(820ms * var(--motion-scale, 1)) cubic-bezier(0.35, 0, 0.2, 1) forwards;
+}
+
+.boot-shell {
+  position: relative;
+  z-index: 1;
+  width: min(680px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 0 clamp(20px, 5vw, 56px);
+  font-family: var(--mono, ui-monospace, monospace);
+  /* 开场整屏轻微"通电"闪一下，比逐元素淡入更有机器味。 */
+  animation: boot-power calc(260ms * var(--motion-scale, 1)) ease-out both;
+}
+
+.boot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  opacity: 0;
+  animation: boot-fade calc(240ms * var(--motion-scale, 1)) ease-out forwards;
+  animation-delay: calc(40ms * var(--motion-scale, 1));
+}
+
+.boot-brand {
+  height: 15px;
+  width: auto;
+  opacity: 0.92;
+  filter: drop-shadow(0 0 8px rgba(var(--accent-rgb), 0.55));
+}
+
+.boot-head-tag {
+  font-size: 10px;
+  letter-spacing: 0.24em;
+  color: var(--muted-2);
+  white-space: nowrap;
+}
+
+.boot-log {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-size: 12px;
+  letter-spacing: 0.05em;
+}
+
+.boot-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  opacity: 0;
+  transform: translate3d(0, 6px, 0);
+  animation: boot-line calc(260ms * var(--motion-scale, 1)) cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+  /* 逐行错开 115ms：够看出"一条条刷出来"，又不至于演成打字动画。 */
+  animation-delay: calc((120ms + var(--i) * 115ms) * var(--motion-scale, 1));
+}
+
+.boot-key {
+  min-width: 92px;
+  color: var(--accent-soft);
+}
+
+/* 用一排点当引导线，比字面 "...." 更整齐，也不会随字号错位。 */
+.boot-dots {
+  flex: 1;
+  height: 10px;
+  align-self: center;
+  color: var(--line-hot);
+  background-image: radial-gradient(currentColor 1px, transparent 1px);
+  background-size: 6px 10px;
+  background-repeat: repeat-x;
+  background-position: 0 50%;
+  opacity: 0.8;
+}
+
+.boot-val {
+  color: var(--text-2);
+}
+
+.boot-state {
+  min-width: 66px;
+  text-align: right;
+  color: var(--neon-blue);
+  text-shadow: 0 0 10px rgba(var(--neon-blue-rgb), 0.45);
+}
+
+.boot-meter {
+  position: relative;
+  height: 2px;
+  background: rgba(var(--accent-rgb), 0.22);
+  overflow: hidden;
+}
+
+.boot-meter i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: linear-gradient(
+    90deg,
+    var(--accent) 0%,
+    var(--accent-soft) 62%,
+    var(--neon-blue) 100%
+  );
+  box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.65);
+  animation: boot-fill calc(860ms * var(--motion-scale, 1)) cubic-bezier(0.3, 0.7, 0.2, 1) forwards;
+  animation-delay: calc(300ms * var(--motion-scale, 1));
+}
+
+.boot-grant {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  opacity: 0;
+  animation: boot-grant calc(460ms * var(--motion-scale, 1)) linear forwards;
+  animation-delay: calc(1180ms * var(--motion-scale, 1));
+}
+
+.boot-grant-text {
+  color: var(--neon-blue);
+  font-size: 13px;
+  letter-spacing: 0.34em;
+  text-shadow: 0 0 16px rgba(var(--neon-blue-rgb), 0.55);
+}
+
+.boot-grant-sub {
+  color: var(--muted-2);
+  font-size: 10px;
+  letter-spacing: 0.24em;
+}
+
+/* 离场：整屏向上"抽走"，像终端被切到下一屏；起手一帧提亮当闪白。 */
+/* 底部状态栏：屏幕四角留白靠它撑住，不然整块终端会"浮"在中间。 */
+.boot-foot {
+  /* 必须锚在视口上：shell 是居中的窄栏，absolute 会把它压到 ACCESS GRANTED 上面。 */
+  position: fixed;
+  left: 50%;
+  bottom: clamp(16px, 3.4vh, 30px);
+  transform: translateX(-50%);
+  width: min(680px, 100%);
+  padding: 0 clamp(20px, 5vw, 56px);
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  color: var(--muted-2);
+  opacity: 0;
+  animation: boot-fade calc(260ms * var(--motion-scale, 1)) ease-out forwards;
+  animation-delay: calc(980ms * var(--motion-scale, 1));
+}
+
+.splash--arasaka.is-leaving {
+  /* 通用规则把 .splash.is-leaving 的 opacity 归零了，那样擦除还没开始就整层透明。
+     荒坂这里保留不透明，只靠 clip-path 向上抽走。 */
+  opacity: 1;
+  transition: none;
+  animation: boot-wipe calc(320ms * var(--motion-scale, 1)) cubic-bezier(0.76, 0, 0.24, 1) forwards;
+}
+
+@keyframes boot-power {
+  0% {
+    opacity: 0;
+    filter: brightness(2.4);
+  }
+  100% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+}
+
+@keyframes boot-fade {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes boot-line {
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes boot-fill {
+  to {
+    width: 100%;
+  }
+}
+
+/* steps(1,end) + 跳变关键帧 = 终端那种"闪两下才稳定"的出现方式。 */
+@keyframes boot-grant {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 3px, 0);
+  }
+  18% {
+    opacity: 0.55;
+  }
+  26% {
+    opacity: 0;
+  }
+  46% {
+    opacity: 0.85;
+  }
+  54% {
+    opacity: 0.15;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes boot-sweep {
+  0% {
+    top: 6%;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.9;
+  }
+  100% {
+    top: 96%;
+    opacity: 0;
+  }
+}
+
+@keyframes boot-wipe {
+  0% {
+    clip-path: inset(0 0 0 0);
+    filter: brightness(1);
+  }
+  12% {
+    filter: brightness(1.55);
+  }
+  100% {
+    clip-path: inset(0 0 100% 0);
+    filter: brightness(1.1);
+  }
+}
+
+/* 关掉界面动效时，CSS 只把 duration 归零、delay 还在：这里连 delay 一起抹掉，
+   否则会先黑屏一会儿再一次性冒出全部文字。 */
+:root[data-motion="off"] .splash--arasaka *,
+:root[data-motion="off"] .splash--arasaka *::before,
+:root[data-motion="off"] .splash--arasaka *::after {
+  animation-delay: 0s !important;
+}
+
+/* 静态一帧：动效关闭 / 系统要求减少动态效果时，直接把"开机完成"的样子摆出来。 */
+@media (prefers-reduced-motion: reduce) {
+  .boot-shell,
+  .boot-head,
+  .boot-line,
+  .boot-grant,
+  .boot-foot {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .boot-meter i {
+    animation: none;
+    width: 100%;
+  }
+  .boot-sweep {
+    display: none;
+  }
+}
+
+:root[data-motion="off"] .boot-head,
+:root[data-motion="off"] .boot-line,
+:root[data-motion="off"] .boot-grant,
+:root[data-motion="off"] .boot-foot {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+:root[data-motion="off"] .boot-meter i {
+  animation: none !important;
+  width: 100%;
+}

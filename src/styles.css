@@ -5468,6 +5468,13 @@ pre {
   }
 }
 
+/* 荒坂主题：骨架启动页的徽章底板跟主题红走。这块底板原本固定 --yellow
+   （赛博黄），荒坂主题下开机会先闪一片黄再进终端引导，前后调子完全断裂。 */
+:root[data-theme="arasaka2077"] .boot-logo {
+  background: var(--accent);
+  color: var(--text);
+}
+
 .boot-title {
   font-size: 19px;
   font-weight: var(--fw-display);
