@@ -41,9 +41,7 @@ const VIEWPORT = { width: 1600, height: 1000 };
 // README 里写的「六套含 Mono / Daylight」是十几个版本前的信息。
 const THEME_ACCENT = {
   ncpd: "#fcee0a",
-  netrunner: "#31e6ff",
-  arasaka: "#ff4058",
-  militech: "#b7f04b",
+  arasaka: "#8a3632",
   modern: "#1a1a1a",
 };
 
@@ -240,7 +238,7 @@ const browser = await chromium.launch({
 
 // ── 首页 / 各主题 ────────────────────────────────────────────
 await scene(browser, "library.png", { theme: "ncpd" });
-for (const theme of ["ncpd", "netrunner", "arasaka", "militech"]) {
+for (const theme of ["ncpd", "arasaka"]) {
   await scene(browser, `${theme}.png`, { theme });
 }
 // modern 是唯一支持明暗切换的风格，两张都要（原来是 mono / daylight 的位置）

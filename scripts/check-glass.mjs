@@ -1,6 +1,6 @@
 // 主题 × 背景 的四象限验收（2026-11-01 定稿规则）。
 //
-// 规则：玻璃 = 有自定义背景图 **且** 主题不是赛博四套（ncpd/netrunner/arasaka/militech）。
+// 规则：玻璃 = 有自定义背景图 **且** 主题不是赛博两套（ncpd/arasaka2077）。
 // 赛博主题无论有没有背景图都不吃 backdrop-filter / 半透明 rgba —— 它们的质感来自
 // tokens.css 里各自的调色板（NCPD 蓝灰、Arasaka 血褐、Netrunner 冷青、Militech 军绿）。
 //

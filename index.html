@@ -18,15 +18,7 @@
           if (raw) {
             const saved = JSON.parse(raw);
             // arasaka2077 是现行编号（旧 arasaka 已删除，仅作迁移别名保留）。
-            const allowed = [
-              "ncpd",
-              "netrunner",
-              "arasaka2077",
-              "arasaka",
-              "militech",
-              "mono",
-              "modern",
-            ];
+            const allowed = ["ncpd", "arasaka2077", "arasaka", "mono", "modern"];
             style = allowed.includes(saved.styleTheme) ? saved.styleTheme : "ncpd";
             if (saved.colorMode === "light" || saved.colorMode === "dark" || saved.colorMode === "system") {
               mode = saved.colorMode;
@@ -39,7 +31,7 @@
               if (legacy.theme === "daylight") {
                 style = "modern";
                 mode = "light";
-              } else if (["ncpd", "netrunner", "arasaka", "militech", "mono"].includes(legacy.theme)) {
+              } else if (["ncpd", "arasaka", "mono"].includes(legacy.theme)) {
                 style = legacy.theme;
               }
             }

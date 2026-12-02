@@ -59,7 +59,7 @@ import {
 import { Spinner, SwitchRow } from "./ui";
 
 /**
- * 风格大类。赛博四套共用同一套切角/发光结构，只是配色不同 —— 平铺成五张卡
+ * 风格大类。赛博两套共用同一套切角/发光结构，只是配色不同 —— 平铺成多张卡
  * 会让用户误以为「只有颜色差别」，所以上层只给两个入口，赛博内部用预设切换。
  */
 const STYLE_FAMILIES: Array<{
@@ -359,7 +359,7 @@ export function AppearanceSettings({
           </div>
         </div>
 
-        {/* 赛博风内部再分预设：四套共用同一套切角 / 发光，差别只在配色，
+        {/* 赛博风内部再分预设：两套共用同一套切角 / 发光，差别只在配色，
             所以做成一行色块而不是再来四张大卡片。 */}
         {family === "cyber" ? (
           <div className="appearance-block">

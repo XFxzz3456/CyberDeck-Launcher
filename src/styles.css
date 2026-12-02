@@ -10177,7 +10177,7 @@ summary,
 }
 
 /* ── 风格大类 / 赛博预设 / 自定义调色 ────────────────────────────────
-   赛博四套共用同一套切角与发光，只是换色。上层收敛成两个大类卡片，赛博
+   赛博两套共用同一套切角与发光，只是换色。上层收敛成两个大类卡片，赛博
    内部再用一行色块切预设；切角与发光仍走下面 .theme-option 那组规则
    （选择器已并列 .family-card），风格特征一个字没改。 */
 
@@ -11052,8 +11052,8 @@ body::before {
 /* Two grids: a fine white one for the hardware chassis, plus a 4x coarser
    accent grid so the accent colour appears in the environment, not only in
    buttons. */
-/* 第二层网格（细白 + 4 倍粗的 accent 网格），赛博四套实际吃的是这一条。
-   原先 opacity 是 calc(var(--grid-opacity) * 1.4)，而赛博四套压根没定义
+/* 第二层网格（细白 + 4 倍粗的 accent 网格），赛博两套实际吃的是这一条。
+   原先 opacity 是 calc(var(--grid-opacity) * 1.4)，而赛博两套压根没定义
    --grid-opacity，整段 calc 无效、opacity 回落到 1，于是 0.035 的线被原样打
    在近黑底上，观感接近 0.1+。做法：去掉 1.4 的倍数（改由变量全权决定），
    描边按「最终想看到的浓度」重写成 0.022 / 0.018，accent 那层略高一档
@@ -11731,7 +11731,7 @@ body::before {
 }
 
 /* ============================================================
-   Phase 3 — 五套主题的形态层
+   Phase 3 — 各主题的形态层
    配色之外，每套主题在按钮轮廓、导航标记、标题装饰、面板装饰线
    上各有自己的语言。全部通过 data-theme 覆盖实现，不修改基础块。
    ============================================================ */
@@ -11769,19 +11769,6 @@ body::before {
   margin-left: 12px;
   vertical-align: 7px;
   background: var(--accent);
-}
-
-:root[data-theme="netrunner"] .page-head h1::after {
-  content: "";
-  display: block;
-  width: 96px;
-  height: 2px;
-  margin-top: 9px;
-  background: linear-gradient(90deg, var(--accent), transparent);
-}
-
-:root[data-theme="militech"] .page-head h1 .h1-accent {
-  text-shadow: none;
 }
 
 /* Phase 5 — 键盘焦点兜底：主按钮与导航项此前没有 focus-visible，
@@ -13608,12 +13595,12 @@ body::before {
    Phase 8 — 主题系统 v2：视觉风格 (data-style) × 明暗 (data-mode)
 
    契约：
-   - data-style          视觉风格（赛博四套 + mono + modern）
+   - data-style          视觉风格（赛博两套 + modern）
    - data-mode           折算后的明暗（light / dark）
    - data-mode-capable   该风格是否允许切换明暗
    - data-theme          旧主题选择器仍在用，值与 data-style 一致
 
-   赛博四套与 mono 的配色继续由 :root[data-theme="..."] 提供，
+   各主题的配色继续由 :root[data-theme="..."] 提供，
    这里只补 modern / mono 亮色与契约变量，不改动既有主题块。
    ============================================================ */
 
@@ -14040,7 +14027,7 @@ body::before {
 /* ============================================================
    MODERN — 质感层（毛玻璃 / 弥散阴影 / 极细描边）
 
-   作用域死锁在 [data-style="modern"]：赛博四套吃的是硬边 + 发光，
+   作用域死锁在 [data-style="modern"]：赛博两套吃的是硬边 + 发光，
    mono 吃的是纯白极简，两者都不需要毛玻璃，下面每条规则都不会漏出去。
 
    性能红线：backdrop-filter 每帧要重采样背后的画面，只给「浮在内容之上
@@ -14592,10 +14579,8 @@ body::before {
   backdrop-filter: blur(8px) brightness(0.6);
 }
 
-/* 赛博朋克系主题：在最上层再叠一层极淡的主题色（NCPD 黄 / NETRUNNER 青等）。 */
-:root[data-style="ncpd"] .eula-backdrop,
-:root[data-style="netrunner"] .eula-backdrop,
-:root[data-style="militech"] .eula-backdrop {
+/* 赛博朋克系主题：在最上层再叠一层极淡的主题色（NCPD 黄等）。 */
+:root[data-style="ncpd"] .eula-backdrop {
   background: rgba(var(--accent-rgb), 0.07);
 }
 

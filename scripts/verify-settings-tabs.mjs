@@ -230,11 +230,11 @@ await page.screenshot({ path: path.join(shots, 'settings-tab-modern.png') });
 await page.evaluate(() => document.documentElement.removeAttribute('data-style'));
 
 // mono 已在 r20 并入 modern（老配置自动迁到 modern），daylight 更早并到 modern light，
-// 两套都不再是真实主题，所以这里不再有「mono 去发光」的断言。真实主题共五套：
-// ncpd / netrunner / arasaka / militech / modern，明暗两模由 colorMode 区分（仅 modern 支持）。
-// 赛博四套共用同一条激活态规则（强调色文字 + 2px 下划线 + 发光），逐个切过去确认没人
-// 再用一条残留的旧主题选择器把它们压平成 mono 那样——四处都还在发光才说明四套真的生效。
-for (const theme of ['ncpd', 'netrunner', 'arasaka', 'militech']) {
+// 两套都不再是真实主题，所以这里不再有「mono 去发光」的断言。真实主题共三套：
+// ncpd / arasaka2077 / modern，明暗两模由 colorMode 区分（仅 modern 支持）。
+// 赛博两套共用同一条激活态规则（强调色文字 + 2px 下划线 + 发光），逐个切过去确认没人
+// 再用一条残留的旧主题选择器把它们压平成 mono 那样——两套都还在发光才说明真的生效。
+for (const theme of ['ncpd', 'arasaka2077']) {
   await page.evaluate((id) => {
     // theme.ts 切风格时 data-style 与 data-theme 同值写入，这里保持同样的写法。
     document.documentElement.setAttribute('data-style', id);

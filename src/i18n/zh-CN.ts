@@ -2232,23 +2232,15 @@ export const zhCN = {
     presets: {
       arasaka2077: {
         detail: "游戏内荒坂终端质感：暗红切角、巨型徽章水印、精密仪表排布。",
-        label: "荒坂 2077",
-      },
-      militech: {
-        detail: "灰绿与卡其，像一台军规终端。",
-        label: "军用科技",
+        label: "荒坂",
       },
       modern: {
         detail: "系统级清爽配色，圆角无切角，明暗两套。",
         label: "现代通用",
       },
       ncpd: {
-        detail: "夜之城执法局配色，高对比警示黄。",
-        label: "经典黄黑",
-      },
-      netrunner: {
-        detail: "纯黑底＋冷青发光，夜间耐看。",
-        label: "冰蓝黑客",
+        detail: "夜之城执法局配色：经典黄黑、高对比警示黄。",
+        label: "NCPD",
       },
     },
   },

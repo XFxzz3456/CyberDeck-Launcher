@@ -4,7 +4,7 @@ import type { MessageKey } from "../i18n";
 /**
  * 主题系统：把「视觉风格」和「明暗模式」拆成两个独立维度。
  *
- * - styleTheme 决定界面长什么样（赛博四套 + modern；r20 起 mono 已删，老配置自动迁到 modern）。
+ * - styleTheme 决定界面长什么样（赛博两套 NCPD / 荒坂 + modern；r20 起 mono 已删，老配置自动迁到 modern）。
  * - colorMode 决定亮还是暗。只有 modern 支持明暗切换，其余强制深色。
  *
  * DOM 契约（写在 documentElement 上）：
@@ -15,7 +15,7 @@ import type { MessageKey } from "../i18n";
  *   data-theme-transition  切换过渡窗口，300ms 后自动摘掉
  */
 
-export type StyleTheme = "ncpd" | "netrunner" | "arasaka2077" | "militech" | "modern";
+export type StyleTheme = "ncpd" | "arasaka2077" | "modern";
 export type ColorMode = "light" | "dark" | "system";
 export type ResolvedMode = "light" | "dark";
 
@@ -25,9 +25,7 @@ export const LEGACY_PREFERENCES_KEY = "ncl.ui.preferences.v1";
 
 export const STYLE_THEME_IDS: readonly StyleTheme[] = [
   "ncpd",
-  "netrunner",
   "arasaka2077",
-  "militech",
   "modern",
 ];
 
@@ -37,9 +35,9 @@ export const MODE_CAPABLE_STYLES: readonly StyleTheme[] = ["modern"];
 /**
  * 风格大类：UI 上只呈现两个入口。
  *
- * 赛博四套（NCPD / NETRUNNER / ARASAKA / MILITECH）共用同一套切角与发光结构，
- * 差别只在配色 —— 摆成五张平级卡片时用户看不出「风格」的区别，只觉得冗余。
- * 所以上层按大类呈现，赛博内部再用预设色块切换，底层 CSS 一行都不用改。
+ * 赛博两套（NCPD / ARASAKA）共用同一套切角与发光结构，差别只在配色 ——
+ * 摆成平级卡片时用户看不出「风格」的区别，只觉得冗余。所以上层按大类呈现，
+ * 赛博内部再用预设色块切换，底层 CSS 一行都不用改。
  */
 export type StyleFamily = "cyber" | "modern";
 
@@ -47,13 +45,8 @@ export function themeFamily(styleTheme: StyleTheme): StyleFamily {
   return styleTheme === "modern" ? "modern" : "cyber";
 }
 
-/** 赛博风预设的展示顺序：经典黄黑 → 荒坂暗红 → 冰蓝黑客 → 军用橄榄绿。 */
-export const CYBER_PRESET_ORDER: readonly StyleTheme[] = [
-  "ncpd",
-  "arasaka2077",
-  "netrunner",
-  "militech",
-];
+/** 赛博风预设的展示顺序：NCPD → 荒坂。 */
+export const CYBER_PRESET_ORDER: readonly StyleTheme[] = ["ncpd", "arasaka2077"];
 
 export interface StylePreset {
   id: StyleTheme;
@@ -79,27 +72,11 @@ export const STYLE_PRESETS: StylePreset[] = [
     thumb: "/theme-thumbs/ncpd.png",
   },
   {
-    id: "netrunner",
-    name: "NETRUNNER",
-    labelKey: "theme.presets.netrunner.label",
-    detailKey: "theme.presets.netrunner.detail",
-    swatch: ["#31e6ff", "#03080d"],
-    thumb: "/theme-thumbs/netrunner.png",
-  },
-  {
     id: "arasaka2077",
     name: "ARASAKA 2077",
     labelKey: "theme.presets.arasaka2077.label",
     detailKey: "theme.presets.arasaka2077.detail",
     swatch: ["#e0483c", "#100708"],
-  },
-  {
-    id: "militech",
-    name: "MILITECH",
-    labelKey: "theme.presets.militech.label",
-    detailKey: "theme.presets.militech.detail",
-    swatch: ["#b7f04b", "#080b08"],
-    thumb: "/theme-thumbs/militech.png",
   },
   {
     id: "modern",
@@ -123,9 +100,10 @@ interface ThemeState {
 /** 旧版 theme 字段 → 新的（风格, 明暗）。daylight 迁移到 modern + light。 */
 const LEGACY_THEME_MAP: Record<string, { styleTheme: StyleTheme; colorMode: ColorMode }> = {
   ncpd: { styleTheme: "ncpd", colorMode: "dark" },
-  netrunner: { styleTheme: "netrunner", colorMode: "dark" },
+  // 已删除的两套（冰蓝黑客 / 军用科技）：老用户升级后落到 NCPD，不报错也不白屏。
+  netrunner: { styleTheme: "ncpd", colorMode: "dark" },
   arasaka: { styleTheme: "arasaka2077", colorMode: "dark" },
-  militech: { styleTheme: "militech", colorMode: "dark" },
+  militech: { styleTheme: "ncpd", colorMode: "dark" },
   mono: { styleTheme: "modern", colorMode: "dark" },
   modern: { styleTheme: "modern", colorMode: "dark" },
   daylight: { styleTheme: "modern", colorMode: "light" },

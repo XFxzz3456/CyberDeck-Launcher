@@ -9,12 +9,10 @@ const root = path.resolve(import.meta.dirname, "..");
 const out = path.join(root, "shots", "audit");
 fs.mkdirSync(out, { recursive: true });
 
-// 真实主题只有四套赛博风格 + modern；mono 已在 r20 并入 modern，daylight 更早并入其 light。
+// 真实主题只有两套赛博风格 + modern；netrunner / militech 已删除（老配置迁到 ncpd）。
 const THEMES = [
   { id: "ncpd", accent: "#fcee0a" },
-  { id: "netrunner", accent: "#31e6ff" },
   { id: "arasaka2077", accent: "#8a3632" },
-  { id: "militech", accent: "#b7f04b" },
 ];
 
 const VIEWS = [

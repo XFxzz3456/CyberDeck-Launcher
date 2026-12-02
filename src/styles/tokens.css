@@ -61,81 +61,6 @@
 
 /* Theme palettes. Every accent alpha resolves through --accent-rgb, so a
    data-theme switch recolors controls, focus rings and glow together. */
-:root[data-theme="netrunner"] {
-  --bg: #03070b;
-  --bg-rgb: 3, 7, 11;
-  --bg-2: #050d13;
-  --panel: #071018;
-  --panel-2: #09141d;
-  --panel-3: #0c1a24;
-  --line: #16303c;
-  --line-soft: #0c222b;
-  --line-hot: #245161;
-  --text: #e2fbff;
-  --text-2: #a8c6d2;
-  --muted: #8aa8b4;
-  --muted-2: #64808d;
-  --accent: #3df2ff;
-  --accent-rgb: 61, 242, 255;
-  --accent-soft: #93f8ff;
-  --accent-hover: #7ff7ff;
-  --accent-ink: #031014;
-  --accent-ink-rgb: 3, 16, 20;
-  --cover-a: #3df2ff;
-  --cover-b: #7a5cff;
-  --cover-c: #52ffc2;
-  --cover-ink: #031014;
-  --cyan: #7df9ff;
-  --red: #ff4d6d;
-  --green: #52ffc2;
-  --orange: #ffb454;
-  --ok: #52ffc2;
-  --ok-rgb: 82, 255, 194;
-  --warn: #ffb454;
-  --warn-rgb: 255, 180, 84;
-  --danger: #ff4d6d;
-  --danger-rgb: 255, 77, 109;
-  --shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
-}
-
-
-
-:root[data-theme="militech"] {
-  --bg: #080b08;
-  --bg-rgb: 8, 11, 8;
-  --bg-2: #0d110c;
-  --panel: #11150f;
-  --panel-2: #151a13;
-  --panel-3: #1b2118;
-  --line: #2b3527;
-  --line-soft: #20281d;
-  --line-hot: #44543a;
-  --text: #eef3e7;
-  --text-2: #c0c9b4;
-  --muted: #838d78;
-  --muted-2: #5d6754;
-  --accent: #b7f04b;
-  --accent-rgb: 183, 240, 75;
-  --accent-soft: #d3f78c;
-  --accent-hover: #c8f86b;
-  --accent-ink: #0b1006;
-  --accent-ink-rgb: 11, 16, 6;
-  --cover-a: #b7f04b;
-  --cover-b: #9ddcff;
-  --cover-c: #5d6b4a;
-  --cover-ink: #0b1006;
-  --cyan: #9ddcff;
-  --red: #ff5d5d;
-  --green: #9cff6a;
-  --orange: #ffc35c;
-  --ok: #9cff6a;
-  --ok-rgb: 156, 255, 106;
-  --warn: #ffc35c;
-  --warn-rgb: 255, 195, 92;
-  --danger: #ff5d5d;
-  --danger-rgb: 255, 93, 93;
-  --shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-}
 
 :root[data-theme="mono"] {
   --bg: #000000;
@@ -236,7 +161,6 @@
 
 /* ARASAKA — 精密克制：细标记、短装饰、中等切角 */
 
-
 /* NCPD — 档案规整：直角、加粗标记、通栏细线 */
 :root[data-theme="ncpd"] {
   --btn-cut: 0px;
@@ -247,22 +171,8 @@
 }
 
 /* NETRUNNER — 数据流：发光标记、渐变长线、大切角 */
-:root[data-theme="netrunner"] {
-  --btn-cut: 8px;
-  --nav-mark-width: 3px;
-  --nav-mark-glow: 0 0 10px rgba(var(--accent-rgb), 0.6);
-  --panel-rule-width: 72px;
-  --panel-rule-opacity: 0.55;
-}
 
 /* MILITECH — 工业模块：硬朗小切角、方块标记、刻度线 */
-:root[data-theme="militech"] {
-  --btn-cut: 3px;
-  --nav-mark-width: 4px;
-  --nav-mark-glow: none;
-  --panel-rule-width: 26px;
-  --panel-rule-opacity: 0.5;
-}
 
 /* MONO — 极简：全直角、无标记、无装饰线 */
 :root[data-theme="mono"] {

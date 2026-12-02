@@ -77,22 +77,22 @@ check(
   "cyber family restores the last preset",
   (await page.evaluate(() => document.documentElement.dataset.theme)) === "ncpd",
 );
-check("cyber presets come back", (await page.locator(".preset-chip").count()) === 4);
+check("cyber presets come back", (await page.locator(".preset-chip").count()) === 2);
 await page.screenshot({ path: path.join(shots, "ui-060-settings.png") });
 
-await page.locator('[data-preset="netrunner"]').click();
+await page.locator('[data-preset="arasaka2077"]').click();
 await page.waitForTimeout(250);
 check(
-  "Netrunner palette applies",
-  (await page.evaluate(() => document.documentElement.dataset.theme)) === "netrunner",
+  "Arasaka palette applies",
+  (await page.evaluate(() => document.documentElement.dataset.theme)) === "arasaka2077",
 );
 check(
   "accent token follows the palette",
   (await page.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
-  )) === "#3df2ff",
+  )) === "#8a3632",
 );
-await page.screenshot({ path: path.join(shots, "ui-060-netrunner-settings.png") });
+await page.screenshot({ path: path.join(shots, "ui-060-arasaka-settings.png") });
 
 await page.locator('.palette-field[data-slot="accent"] input').evaluate((element) => {
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
@@ -114,10 +114,10 @@ await page.getByRole("button", { name: "还原强调色" }).click();
 await page.waitForTimeout(200);
 check(
   "theme accent can be restored",
-  (await page.evaluate(() => document.documentElement.dataset.theme)) === "netrunner" &&
+  (await page.evaluate(() => document.documentElement.dataset.theme)) === "arasaka2077" &&
     (await page.evaluate(() =>
       getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
-    )) === "#3df2ff",
+    )) === "#8a3632",
 );
 
 // ── 自定义调色（背景 / 卡片 / 文字）──────────────────────────────────
@@ -185,8 +185,8 @@ await page.screenshot({ path: path.join(shots, "ui-060-scale110-library.png") })
 await page.reload({ waitUntil: "networkidle" });
 await page.waitForTimeout(600);
 check(
-  "Netrunner survives reload",
-  (await page.evaluate(() => document.documentElement.dataset.theme)) === "netrunner",
+  "Arasaka survives reload",
+  (await page.evaluate(() => document.documentElement.dataset.theme)) === "arasaka2077",
 );
 check("110% survives reload", (await page.evaluate(() => getComputedStyle(document.body).zoom)) === "1.1");
 check(
