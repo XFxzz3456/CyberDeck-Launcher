@@ -316,7 +316,7 @@ export const zhCN = {
     collapseSidebar: "收起侧边栏",
     collapseSidebarDesc: "只保留图标，把宽度让给模组网格。",
     currentModeNote: "当前生效：{mode}{system}。",
-    cyberOnlyNote: "{theme} 是赛博配色，只提供深色底。需要明暗切换请选「现代风」。",
+    cyberOnlyNote: "{theme}是赛博配色，只提供深色底。需要明暗切换请选「现代风」。",
     followSystem: "（跟随系统）",
     modeDark: "暗色",
     modeLabel: "明暗模式",
