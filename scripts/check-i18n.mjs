@@ -104,6 +104,8 @@ if (rows.length) {
 console.log(
   `\n合计 ${findings.length} 处，涉及 ${rows.length} 个文件。词表：src/i18n/zh-CN.ts`,
 );
+// 给门禁解析用的机器可读行（gate.mjs 只认 key=value）。
+console.log(`hardcoded=${findings.length}`);
 
 if (findings.length === 0) {
   console.log("✅ 全站文案已收敛到词表。");

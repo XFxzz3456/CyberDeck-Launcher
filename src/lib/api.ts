@@ -1055,13 +1055,13 @@ export const api = {
 
   async scanArchiveConflicts(): Promise<ArchiveConflictScan> {
     if (!isTauri) {
-      return { scanned: 0, skipped: 0, conflicts: [], warnings: ["演示模式不扫描归档。"] };
+      return { scanned: 0, skipped: 0, conflicts: [], warnings: [t("conflict.demoNoScan")] };
     }
     return call<ArchiveConflictScan>("scan_archive_conflicts");
   },
 
   async getEngineTune(): Promise<EngineTuneView> {
-    if (!isTauri) return { installed: false, path: "", content: "", warnings: ["演示模式不读取游戏配置。"] };
+    if (!isTauri) return { installed: false, path: "", content: "", warnings: [t("engineTune.demoNoConfig")] };
     return call<EngineTuneView>("get_engine_tune");
   },
 

@@ -658,6 +658,7 @@ export const zhCN = {
     },
   },
   conflict: {
+    demoNoScan: "演示模式不扫描归档。",
     disableConfirmTitle: "禁用这个模组？",
     disableConfirmDetail: "将禁用「{name}」来解决这组冲突，其它已启用的模组不受影响。稍后可以在模组库里重新启用。",
     disableConfirmAction: "确认禁用",
@@ -952,6 +953,7 @@ export const zhCN = {
     applyHint: "生成独立的 cyberdeck-perf.ini，只调流送/内存，不改画质；写前自动备份",
     collapse: "收起",
     demoHint: "演示模式不检测系统状态。",
+    demoNoConfig: "演示模式不读取游戏配置。",
     expand: "展开",
     refresh: "刷新",
     installed: "已启用",

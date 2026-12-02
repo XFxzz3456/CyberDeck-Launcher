@@ -185,7 +185,7 @@ function runCommand(spec) {
 function runUiScriptAsync(spec) {
   return new Promise((resolvePromise) => {
     const started = Date.now();
-    const child = spawn(process.execPath, [join("scripts", spec.script)], {
+    const child = spawn(process.execPath, [join("scripts", spec.script), ...(spec.args ?? [])], {
       cwd: ROOT,
       env: { ...baseEnv, NO_PROXY: "127.0.0.1,localhost", GATE_PORT: String(PORT) },
       stdio: ["ignore", "pipe", "pipe"],
@@ -381,6 +381,14 @@ const UI_SCRIPTS = [
     name: "版本号一致性",
     script: "check-version-sync.mjs",
     expect: ["version_sync=1"],
+  },
+  {
+    // 文案纪律：中文必须进词表。CI 一直跑 --fail，本地门禁此前没有这条——
+    // 1.9.2 的演示模式提示语硬编码就是一路滑到 CI 才被发现的。
+    name: "文案硬编码",
+    script: "check-i18n.mjs",
+    args: ["--fail"],
+    expect: ["hardcoded=0"],
   },
   {
     // 1.0.0 批次 9：多套 AI 配置（本地/云端/中转站各一套，可切换可测试）
