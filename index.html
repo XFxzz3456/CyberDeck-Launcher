@@ -17,7 +17,16 @@
           let mode = "dark";
           if (raw) {
             const saved = JSON.parse(raw);
-            const allowed = ["ncpd", "netrunner", "arasaka", "militech", "mono", "modern"];
+            // arasaka2077 是现行编号（旧 arasaka 已删除，仅作迁移别名保留）。
+            const allowed = [
+              "ncpd",
+              "netrunner",
+              "arasaka2077",
+              "arasaka",
+              "militech",
+              "mono",
+              "modern",
+            ];
             style = allowed.includes(saved.styleTheme) ? saved.styleTheme : "ncpd";
             if (saved.colorMode === "light" || saved.colorMode === "dark" || saved.colorMode === "system") {
               mode = saved.colorMode;
@@ -40,6 +49,8 @@
             mode = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
           }
           if (!modeCapable) mode = "dark";
+          // 旧编号统一迁到现行编号：arasaka（已删除）→ arasaka2077。
+          if (style === "arasaka") style = "arasaka2077";
           const root = document.documentElement;
           root.dataset.style = style;
           root.dataset.mode = mode;
@@ -102,6 +113,27 @@
       :root[data-mode="light"] #boot-fallback {
         color: #171614;
       }
+      /* 荒坂 2077：首帧底色与终端引导对齐（#0d090b），黄底徽章换成一行等宽字。
+         否则「先闪一帧赛博黄，再进红色终端」中间像换了两个软件。 */
+      :root[data-theme="arasaka2077"] body,
+      :root[data-theme="arasaka2077"] #boot-fallback {
+        background: #0d090b;
+      }
+      :root[data-theme="arasaka2077"] #boot-fallback .fb-grid,
+      :root[data-theme="arasaka2077"] #boot-fallback .fb-mark,
+      :root[data-theme="arasaka2077"] #boot-fallback .fb-title,
+      :root[data-theme="arasaka2077"] #boot-fallback .fb-sub {
+        display: none;
+      }
+      :root[data-theme="arasaka2077"] #boot-fallback::after {
+        content: "ARASAKA // SECURE LINK";
+        font-family: "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+        font-size: 11px;
+        letter-spacing: 0.3em;
+        color: #5ce0f5;
+        opacity: 0.85;
+      }
+
       #boot-fallback .fb-grid {
         position: absolute;
         inset: 0;

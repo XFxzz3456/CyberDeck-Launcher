@@ -324,8 +324,6 @@ function AppShell() {
       window.removeEventListener("cdl.tools-changed", reload);
     };
   }, []);
-  // splash 只影响首帧观感：关掉时直接不挂载，不做任何初始化阻塞。
-  const [splashDone, setSplashDone] = useState(false);
   const [dropActive, setDropActive] = useState(false);
   const [search, setSearch] = useState("");
   // Category 的取值是持久化数据（B 类，见 types.ts），不可翻译；显示映射见 categoryLabel()。
@@ -3954,8 +3952,6 @@ function AppShell() {
     </div>
     {/* 遮罩放在 app-shell 之外：底层会被切成 inert，遮罩自己必须还能收事件。 */}
     {eulaGate}
-    {/* 首帧 splash：≤800ms，点击即跳过；关闭时组件立刻 onDone 并返回 null。 */}
-    <SplashScreen enabled={!splashDone && preferences.splash} onDone={() => setSplashDone(true)} />
     </>
     </MotionConfig>
   );
@@ -3970,7 +3966,40 @@ function AppShell() {
 export default function App() {
   return (
     <OverlayProvider>
+      {/* 首帧动画挂在 AppShell 外面：AppShell 在「加载中 / 主界面」之间会整体换分支，
+          挂在里面会跟着重挂，动画就从一半重新开始。这里只挂一次，覆盖到加载完成。 */}
+      <BootSplash />
       <AppShell />
     </OverlayProvider>
   );
+}
+
+/**
+ * 首帧 splash 的宿主。
+ *
+ * 为什么不在 AppShell 里：之前它只在「快照已就绪」之后才挂载，于是用户先看到
+ * 骨架加载页（CYBERDECK LOADER），再被一段终端引导盖住——两段启动动画叠着放，
+ * 中间还夹一帧黑屏。挪到 AppShell 外面后，它从 React 第一帧就在，骨架页藏在
+ * 它底下，加载完也不会重放。
+ *
+ * 开关读 localStorage 而不是 usePreferences：AppShell 已经在用那个 hook，
+ * 这里再调一次会重复写一遍 DOM 与存储。默认开（与偏好默认值一致）。
+ */
+function BootSplash() {
+  const [done, setDone] = useState(false);
+  const [enabled] = useState(readSplashPreference);
+  if (!enabled || done) return null;
+  return <SplashScreen enabled onDone={() => setDone(true)} />;
+}
+
+/** 读「启动动画」开关。localStorage 不可用或没存过时按默认值开。 */
+function readSplashPreference(): boolean {
+  try {
+    const raw = window.localStorage.getItem("ncl.ui.preferences.v1");
+    if (!raw) return true;
+    const parsed = JSON.parse(raw) as { splash?: unknown };
+    return parsed.splash !== false;
+  } catch {
+    return true;
+  }
 }

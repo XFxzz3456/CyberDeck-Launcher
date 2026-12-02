@@ -145,8 +145,9 @@
   gap: 18px;
   padding: 0 clamp(20px, 5vw, 56px);
   font-family: var(--mono, ui-monospace, monospace);
-  /* 开场整屏轻微"通电"闪一下，比逐元素淡入更有机器味。 */
-  animation: boot-power calc(260ms * var(--motion-scale, 1)) ease-out both;
+  /* 开场只做一次"通电"高亮脉冲，不从透明淡入：整屏淡入会让最早那 100ms
+     看起来就是一张空黑图，正是"启动黑一帧"的来源。 */
+  animation: boot-power calc(220ms * var(--motion-scale, 1)) ease-out both;
 }
 
 .boot-head {
@@ -158,7 +159,7 @@
   border-bottom: 1px solid var(--line);
   opacity: 0;
   animation: boot-fade calc(240ms * var(--motion-scale, 1)) ease-out forwards;
-  animation-delay: calc(40ms * var(--motion-scale, 1));
+  animation-delay: calc(0ms * var(--motion-scale, 1));
 }
 
 .boot-brand {
@@ -191,7 +192,7 @@
   transform: translate3d(0, 6px, 0);
   animation: boot-line calc(260ms * var(--motion-scale, 1)) cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
   /* 逐行错开 115ms：够看出"一条条刷出来"，又不至于演成打字动画。 */
-  animation-delay: calc((120ms + var(--i) * 115ms) * var(--motion-scale, 1));
+  animation-delay: calc((40ms + var(--i) * 115ms) * var(--motion-scale, 1));
 }
 
 .boot-key {
@@ -298,8 +299,11 @@
 
 @keyframes boot-power {
   0% {
-    opacity: 0;
-    filter: brightness(2.4);
+    opacity: 1;
+    filter: brightness(2.1) contrast(1.06);
+  }
+  60% {
+    filter: brightness(1.18);
   }
   100% {
     opacity: 1;
