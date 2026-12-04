@@ -7,22 +7,25 @@
  *    （= 主题强调色），赛博主题下是赛博黄，现代主题下是纯黑 / 纯白；
  * 3. 不碰 `.logo-mark` 的 43×43 占位，也不碰右侧「CYBERDECK」文字排版。
  *
- * 三个方案并存，切换只改下面这一行 `LOGO_VARIANT`。三张图的 viewBox 统一
+ * 四个方案并存，切换只改下面这一行 `LOGO_VARIANT`。三张图的 viewBox 统一
  * 为 `0 0 40 40`、主体落在 3~37 的安全区里，皮肤（hollow / solid）由 CSS
  * 的 `.logo-mark` 决定，与图形本身解耦。
  */
 
 import type { ReactElement } from "react";
 
-export type LogoVariant = "A" | "B" | "C";
+export type LogoVariant = "A" | "B" | "C" | "D";
 
 /**
- * 当前启用方案：A = C/D 几何融合，B = 数据芯片，C = 六边形扫描徽章。
- * 2026-11-03 用户拍板定稿 **B**（数据芯片 + D 形内嵌插槽）——30px 真实尺寸下
- * 引脚与插槽都清晰，一眼是「芯片」不像光驱；A 的 D 横臂偏细、C 的三条扫描线
- * 易被读成菜单图标。A / C 保留在文件里，后续想换只改这一行即可。
+ * 当前启用方案：D = 层叠甲板（2026-12-04 随新应用图标定稿）。
+ *
+ * D 的理由：应用图标换成了「三块叠起来的甲板」，界面里的徽标必须跟它是同一个
+ * 图形，否则桌面图标和窗口左上角对不上。30px 下顶层实心 + 两层描边依然读得出
+ * 「一摞板」，不像 A 的断线故障那样在小尺寸散掉。
+ *
+ * A / B / C 保留在文件里，后续想换只改这一行即可。
  */
-export const LOGO_VARIANT: LogoVariant = "B";
+export const LOGO_VARIANT: LogoVariant = "D";
 
 interface MarkProps {
   size?: number;
@@ -113,10 +116,34 @@ function MarkC({ size = 27, className }: MarkProps) {
   );
 }
 
+/** 方案 D：层叠甲板。顶层实心当剪影，中、底两层只描边。 */
+function MarkD({ size = 27, className }: MarkProps) {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 40 40"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={3}
+      strokeLinecap="butt"
+      strokeLinejoin="miter"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M20 5.5 L35.5 13.5 L20 21.5 L4.5 13.5 Z" fill="currentColor" stroke="none" />
+      <path d="M4.5 20.5 L20 28.5 L35.5 20.5" />
+      <path d="M4.5 27.5 L20 35.5 L35.5 27.5" />
+    </svg>
+  );
+}
+
 const MARKS: Record<LogoVariant, (props: MarkProps) => ReactElement> = {
   A: MarkA,
   B: MarkB,
   C: MarkC,
+  D: MarkD,
 };
 
 export function LogoMark({

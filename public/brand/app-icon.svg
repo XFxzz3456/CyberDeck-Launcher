@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- 候选 A：层叠甲板。三块等距菱形板叠成一摞，最上面一块点亮。
+       含义直接对应产品做的事：把一堆模组按顺序叠好再部署。 -->
+  <defs>
+    <linearGradient id="tileA" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b1e24"/>
+      <stop offset="0.55" stop-color="#111317"/>
+      <stop offset="1" stop-color="#08090b"/>
+    </linearGradient>
+    <linearGradient id="topA" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff35c"/>
+      <stop offset="0.45" stop-color="#fcee0a"/>
+      <stop offset="1" stop-color="#e3c200"/>
+    </linearGradient>
+    <linearGradient id="midA" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8b8420"/>
+      <stop offset="1" stop-color="#5d5a14"/>
+    </linearGradient>
+    <linearGradient id="lowA" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a3f49"/>
+      <stop offset="1" stop-color="#262a31"/>
+    </linearGradient>
+    <radialGradient id="glowA" cx="0.5" cy="0.46" r="0.5">
+      <stop offset="0" stop-color="#fcee0a" stop-opacity="0.24"/>
+      <stop offset="0.62" stop-color="#fcee0a" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#fcee0a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <path d="M150 0 H874 L1024 150 V874 L874 1024 H150 L0 874 V150 Z" fill="url(#tileA)"/>
+  <path
+    d="M156 8 H868 L1016 156 V868 L868 1016 H156 L8 868 V156 Z"
+    fill="none"
+    stroke="#ffffff"
+    stroke-opacity="0.055"
+    stroke-width="6"
+  />
+  <circle cx="512" cy="500" r="430" fill="url(#glowA)"/>
+
+  <!-- 下层板（灰）：先画，被上面两块压住。 -->
+  <g>
+    <path d="M512 560 L792 710 L512 860 L232 710 Z" fill="#191c21"/>
+    <path d="M512 528 L792 678 L512 828 L232 678 Z" fill="url(#lowA)"/>
+  </g>
+  <!-- 中层板（暗黄）。 -->
+  <g>
+    <path d="M512 428 L792 578 L512 728 L232 578 Z" fill="#4a4610"/>
+    <path d="M512 396 L792 546 L512 696 L232 546 Z" fill="url(#midA)"/>
+  </g>
+  <!-- 顶层板（亮黄），下沿挂一条青色高光。 -->
+  <g>
+    <path d="M512 296 L792 446 L512 596 L232 446 Z" fill="#b79d00"/>
+    <path d="M512 264 L792 414 L512 564 L232 414 Z" fill="url(#topA)"/>
+    <path
+      d="M232 414 L512 564 L792 414"
+      fill="none"
+      stroke="#5ce0f5"
+      stroke-opacity="0.9"
+      stroke-width="10"
+      stroke-linejoin="miter"
+    />
+  </g>
+  <!-- 顶板中心的槽：一块小暗菱形，暗示"下一块插这里"。 -->
+  <path d="M512 352 L636 414 L512 476 L388 414 Z" fill="#0b0c10"/>
+</svg>
