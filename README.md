@@ -2,9 +2,9 @@
 
 专为《赛博朋克 2077》设计的 Windows 模组启动器。管理模组、调整加载顺序、定位冲突，也可以直接启动游戏。
 
-**v1.10.1 · 当前源码版本**
+**v1.10.2 · 当前源码版本**
 
-**[下载公开发行版 v1.9.3](https://github.com/XFxzz3456/CyberDeck-Launcher/releases/latest)** · Windows 10 / 11 x64 · [更新记录](CHANGELOG.md) · [问题反馈](https://github.com/XFxzz3456/CyberDeck-Launcher/issues)
+**[下载启动器](https://github.com/XFxzz3456/CyberDeck-Launcher/releases/latest)** · Windows 10 / 11 x64 · [更新记录](CHANGELOG.md) · [问题反馈](https://github.com/XFxzz3456/CyberDeck-Launcher/issues)
 
 ![CyberDeck Launcher 模组库](docs/screenshots/library.png)
 
@@ -26,7 +26,7 @@
 
 ## 开发进度
 
-**v1.10.1 · 本地验收版**。新增存档版本提示、启动前部署残留和脚本编译检查，以及可搜索的汉化覆盖清单。免费 Nexus 账号可从所选文件直接打开内置确认页，桌面图标改用圆角底板。这些改动以验收版为准，公开下载仍以 Releases 为准。浏览器一键授权登录需要 Nexus 注册应用，目前仍使用个人 API Key。
+内置 Nexus 浏览器支持键盘切换和关闭标签。冲突中心先显示涉及的模组与处理操作，下载中心集中查看导入和部署等任务。公开下载以 Releases 为准，发现页仍通过个人 API Key 连接 Nexus。
 
 ## 开发与许可
 
