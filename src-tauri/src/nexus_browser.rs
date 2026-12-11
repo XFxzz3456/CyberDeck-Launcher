@@ -1,35 +1,53 @@
-//! 内置 Nexus Mods 浏览窗口。
+//! 内置 Nexus Mods 浏览窗口（QQ 式外壳：自绘地址栏/标签栏 + 网页渲染区）。
 //!
-//! 目标：在启动器内浏览 Nexus 并直接点「Mod Manager Download」，不再切系统浏览器。
+//! 架构：一个原生窗口挂多个 WebView（`Window::add_child`，Tauri unstable API）：
+//! - `nexus-shell`：本地 HTML，画标签栏/地址栏/按钮，**有 IPC 权限**，负责发命令。
+//! - `nexus-tab-N`：外部网页，**无任何 capability**，只渲染 Nexus 站点。
 //!
 //! 边界（刻意为之）：
-//! - **不碰** nxm 解析与下载核心：窗口里触发的 `nxm://` 一律原样交给
+//! - **不碰** nxm 解析与下载核心：网页里触发的 `nxm://` 一律原样交给
 //!   `lib.rs::intake_nxm`，与协议拉起、单实例转交走完全相同的收件箱与事件链路。
-//! - 只允许在窗口内导航到 `nexusmods.com` 及其子域；其余 **http/https** 链接交给系统浏览器，
-//!   `nxm://` 拦截后交给收件箱并阻止 WebView 自己导航。`file:` / `ms-*` / 其它自定义
-//!   scheme 一律直接丢弃 —— 它们不是「网页链接」，交给 shell 等于让页面执行本机程序
-//!   （2026-11-10 自检 P1-2）。
-//! - 不关 WebView2 沙箱：这个窗口会加载第三方 CDN 与广告，`--no-sandbox` 等于把渲染进程
-//!   的隔离也一起关掉，没有收益只有风险。
-//! - 使用独立的 `EBWebView-Nexus` 用户数据目录。不能复用主窗口的 `EBWebView`：
-//!   Tauri 会在 data_directory 下再建一层同名目录，两窗口会抢同一个物理目录，
-//!   第二个 WebView2 build() 报 `0x80070490`。代价是登录态不共享，需在窗口内单独登录一次。
+//! - 只允许在窗口内导航到 `nexusmods.com` 及其子域；其余 **http/https** 交给系统浏览器，
+//!   `file:` / `ms-*` / 其它 scheme 一律丢弃（交给 shell = 让页面执行本机程序）。
+//! - 外壳与网页 WebView 各有独立 data_directory：Tauri 要求 browser args / 配置不同的
+//!   实例必须用不同目录，共用会触发 `0x80070490`。
+//! - 不关 WebView2 沙箱：这里加载第三方 CDN 与广告，`--no-sandbox` 没有收益只有风险。
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use serde::Serialize;
+use tauri::{
+    webview::WebviewBuilder, AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, Window,
+    WindowBuilder,
+};
 
 use crate::schema::{AppResult, CommandError};
 
 /// 唯一窗口标签：重复点击只聚焦，不重复开窗。
 pub const WINDOW_LABEL: &str = "nexus-browser";
+/// 外壳 WebView 标签。
+pub const SHELL_LABEL: &str = "nexus-shell";
+/// 标签 WebView 前缀，序号由 TAB_SEQ 生成。
+pub const TAB_PREFIX: &str = "nexus-tab-";
+/// 外壳高度（逻辑像素）：标签栏 + 地址栏 + 按钮行。
+pub const SHELL_HEIGHT: f64 = 92.0;
 /// 默认落地页。
 pub const NEXUS_HOME: &str = "https://www.nexusmods.com/cyberpunk2077";
 
+static TAB_SEQ: AtomicUsize = AtomicUsize::new(0);
+
+/// 一条标签的对外描述（给外壳页面渲染）。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrowserTab {
+    pub label: String,
+    pub title: String,
+    pub url: String,
+    pub active: bool,
+}
+
 /// 允许在窗口内停留的站点：nexusmods.com 及其子域。
-///
-/// 只做「完全相等」或「以 `.nexusmods.com` 结尾」判断，
-/// `evilnexusmods.com` / `nexusmods.com.evil.com` 都不会命中。
 pub fn is_allowed_host(url: &tauri::Url) -> bool {
     if !matches!(url.scheme(), "http" | "https") {
         return false;
@@ -43,9 +61,6 @@ pub fn is_allowed_host(url: &tauri::Url) -> bool {
 }
 
 /// 只有 http/https 才允许「交给系统浏览器」。
-///
-/// 判断放在函数里而不是内联，是为了能被单测覆盖：`file:` 这类 scheme 交给 shell
-/// 等于执行本机程序，这条红线必须有断言守着。
 pub fn is_external_link(url: &tauri::Url) -> bool {
     matches!(url.scheme(), "http" | "https")
 }
@@ -56,16 +71,39 @@ pub fn is_internal_scheme(url: &tauri::Url) -> bool {
 }
 
 /// 内置窗口专属的 WebView2 用户数据目录。
-///
-/// 必须是主窗口 `EBWebView` 的同级独立目录：两窗口共用时，Tauri 在各自
-/// data_directory 下再建一层 `EBWebView`，实际落到同一个物理路径，第二个
-/// WebView2 进程抢不到锁，`build()` 报 `0x80070490`。
-pub fn nexus_profile_dir(data_dir: &Path) -> std::path::PathBuf {
+pub fn nexus_profile_dir(data_dir: &Path) -> PathBuf {
     data_dir.join("EBWebView-Nexus")
 }
 
-/// 打开（或聚焦）内置 Nexus 窗口。
-pub fn open(app: &AppHandle, data_dir: &Path, mod_id: Option<u64>, file_id: Option<u64>) -> AppResult<()> {
+/// 外壳 WebView 的数据目录（与网页 WebView 分开，避免配置冲突）。
+fn shell_profile_dir(data_dir: &Path) -> PathBuf {
+    data_dir.join("EBWebView-Nexus-Shell")
+}
+
+/// 生成下一个标签 WebView 的 label。
+fn next_tab_label() -> String {
+    let n = TAB_SEQ.fetch_add(1, Ordering::Relaxed) + 1;
+    format!("{TAB_PREFIX}{n}")
+}
+
+/// 当前窗口里所有标签 WebView 的 label（按创建顺序）。
+fn tab_labels(window: &Window) -> Vec<String> {
+    let mut labels: Vec<String> = window
+        .webviews()
+        .iter()
+        .map(|w| w.label().to_string())
+        .filter(|l| l.starts_with(TAB_PREFIX))
+        .collect();
+    labels.sort_by_key(|l| {
+        l.strip_prefix(TAB_PREFIX)
+            .and_then(|n| n.parse::<usize>().ok())
+            .unwrap_or(usize::MAX)
+    });
+    labels
+}
+
+/// 构造落地页 URL（可选 mod/file 直达文件页）。
+fn home_url(mod_id: Option<u64>, file_id: Option<u64>) -> AppResult<tauri::Url> {
     let mut home = NEXUS_HOME
         .parse::<tauri::Url>()
         .map_err(|err| CommandError::new("NEXUS_URL_INVALID", format!("默认地址无效：{err}")))?;
@@ -77,62 +115,228 @@ pub fn open(app: &AppHandle, data_dir: &Path, mod_id: Option<u64>, file_id: Opti
             query.append_pair("file_id", &file_id.to_string());
         }
     }
-    if let Some(existing) = app.get_webview_window(WINDOW_LABEL) {
-        if mod_id.is_some() {
-            existing.navigate(home).map_err(|err| {
-                CommandError::new("NEXUS_WINDOW_FAILED", format!("无法打开模组文件页面：{err}"))
-            })?;
+    Ok(home)
+}
+
+/// 判断 URL 是否允许作为初始地址（防注入：外壳传来的地址必须是 Nexus 站内）。
+fn safe_initial_url(raw: &str) -> AppResult<tauri::Url> {
+    let url = tauri::Url::parse(raw)
+        .map_err(|err| CommandError::new("NEXUS_URL_INVALID", format!("地址无效：{err}")))?;
+    if !is_allowed_host(&url) {
+        return Err(CommandError::new(
+            "NEXUS_URL_BLOCKED",
+            "只允许打开 Nexus 站点".to_string(),
+        ));
+    }
+    Ok(url)
+}
+
+/// 导航回调：nxm 投递收件箱、站内放行、外站交系统浏览器、危险 scheme 丢弃。
+fn navigation_handler(handle: AppHandle) -> impl Fn(&tauri::Url) -> bool + Send + 'static {
+    move |url| {
+        if url.scheme() == "nxm" {
+            crate::intake_nxm(&handle, &[url.to_string()]);
+            return false;
         }
+        if is_allowed_host(&url) || is_internal_scheme(&url) {
+            return true;
+        }
+        if is_external_link(&url) {
+            let _ = crate::open_via_explorer(url.as_str());
+        }
+        false
+    }
+}
+
+/// 在窗口里新建一个网页 WebView 标签。
+///
+/// 注意：Windows 上 `add_child` 在同步 command 里会死锁，本函数由 async 命令调用。
+fn add_tab(app: &AppHandle, data_dir: &Path, url: tauri::Url) -> AppResult<String> {
+    let window = app
+        .get_window(WINDOW_LABEL)
+        .ok_or_else(|| CommandError::new("NEXUS_WINDOW_MISSING", "浏览窗口不存在".to_string()))?;
+    let label = next_tab_label();
+    let size = window
+        .inner_size()
+        .map_err(|err| CommandError::new("NEXUS_WINDOW_FAILED", err.to_string()))?;
+    let profile = nexus_profile_dir(data_dir).join(&label);
+    let handle = app.clone();
+
+    let _ = window.add_child(
+        WebviewBuilder::new(&label, WebviewUrl::External(url))
+            .data_directory(profile)
+            .on_navigation(navigation_handler(handle)),
+        LogicalPosition::new(0.0, SHELL_HEIGHT),
+        LogicalSize::new(size.width as f64, (size.height as f64 - SHELL_HEIGHT).max(200.0)),
+    );
+    // auto_resize 会铺满整个窗口（含外壳区），这里不用；窗口 resize 时由
+    // nexus_browser_layout 命令手动调整位置/尺寸。
+    Ok(label)
+}
+
+/// 打开（或聚焦）内置浏览器窗口。
+pub fn open(app: &AppHandle, data_dir: &Path, mod_id: Option<u64>, file_id: Option<u64>) -> AppResult<()> {
+    let home = home_url(mod_id, file_id)?;
+    if let Some(existing) = app.get_window(WINDOW_LABEL) {
+        // 已打开：把首页作为新标签，不覆盖用户当前标签。
+        add_tab(app, data_dir, home)?;
         let _ = existing.unminimize();
         let _ = existing.show();
         let _ = existing.set_focus();
         return Ok(());
     }
 
-    // 独立 WebView2 用户数据目录。
-    //
-    // 原实现复用主窗口的 EBWebView，想顺带共享 Cookie；真机实测 build() 报
-    // `0x80070490`（元素未找到）：Tauri 在 data_directory 下还会再建一层
-    // EBWebView，主窗口与子窗口实际指向同一个物理目录，第二个 WebView2 进程
-    // 抢不到锁。改成同级独立目录后窗口可正常创建，代价是登录态不共享——
-    // 在内置窗口里单独登录一次 Nexus 即可，Cookie 会留在这个目录里复用。
-    let profile = nexus_profile_dir(data_dir);
-    let handle = app.clone();
-
-    WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::External(home))
+    // 空窗口（不带 WebView），随后 add_child 挂外壳与网页。
+    let window = WindowBuilder::new(app, WINDOW_LABEL)
         .title("Nexus Mods — CyberDeck")
         .inner_size(1280.0, 860.0)
         .min_inner_size(900.0, 620.0)
         .center()
         .resizable(true)
         .decorations(true)
-        .data_directory(profile)
-        .on_navigation(move |url| {
-            // 1) nxm:// —— 不导航，直接投递到既有收件箱（解析/下载核心零改动）。
-            if url.scheme() == "nxm" {
-                crate::intake_nxm(&handle, &[url.to_string()]);
-                return false;
-            }
-            // 2) Nexus 站内 + WebView 内部页面 —— 放行。
-            if is_allowed_host(url) || is_internal_scheme(url) {
-                return true;
-            }
-            // 3) 其它站点 —— 只把 http(s) 交给系统浏览器，窗口留在 Nexus。
-            //    其它 scheme 直接丢弃：`file:///C:/Windows/System32/calc.exe` 这类链接
-            //    出现在页面里时，交给 shell 就是把「点一下」变成「执行本机程序」。
-            if is_external_link(url) {
-                let _ = crate::open_via_explorer(url.as_str());
-            }
-            false
-        })
         .build()
         .map_err(|err| {
-            CommandError::new(
-                "NEXUS_WINDOW_FAILED",
-                format!("无法创建 Nexus 浏览窗口：{err}"),
-            )
+            CommandError::new("NEXUS_WINDOW_FAILED", format!("无法创建浏览窗口：{err}"))
         })?;
 
+    // 外壳 WebView：本地 HTML，顶部固定高度。与网页 WebView 用不同 data_directory。
+    window
+        .add_child(
+            WebviewBuilder::new(SHELL_LABEL, WebviewUrl::App("nexus-shell.html".into()))
+                .data_directory(shell_profile_dir(data_dir)),
+            LogicalPosition::new(0.0, 0.0),
+            LogicalSize::new(1280.0, SHELL_HEIGHT),
+        )
+        .map_err(|err| CommandError::new("NEXUS_WINDOW_FAILED", err.to_string()))?;
+
+    add_tab(app, data_dir, home)?;
+    window.show().map_err(|err| CommandError::new("NEXUS_WINDOW_FAILED", err.to_string()))?;
+    Ok(())
+}
+
+/// 列出当前所有标签（外壳首次挂载时拉取）。
+pub fn list_tabs(app: &AppHandle) -> AppResult<Vec<BrowserTab>> {
+    let window = app
+        .get_window(WINDOW_LABEL)
+        .ok_or_else(|| CommandError::new("NEXUS_WINDOW_MISSING", "浏览窗口不存在".to_string()))?;
+    let labels = tab_labels(&window);
+    let active = labels.last().cloned().unwrap_or_default();
+    let mut out = Vec::with_capacity(labels.len());
+    for label in labels {
+        out.push(BrowserTab {
+            title: "Nexus".to_string(),
+            url: "https://www.nexusmods.com".to_string(),
+            label: label.clone(),
+            active: label == active,
+        });
+    }
+    Ok(out)
+}
+
+/// 外壳命令：新建标签。
+pub fn new_tab(app: &AppHandle, data_dir: &Path, url: &str) -> AppResult<String> {
+    add_tab(app, data_dir, safe_initial_url(url)?)
+}
+
+/// 外壳命令：关闭标签。
+pub fn close_tab(app: &AppHandle, label: &str) -> AppResult<()> {
+    let window = app
+        .get_window(WINDOW_LABEL)
+        .ok_or_else(|| CommandError::new("NEXUS_WINDOW_MISSING", "浏览窗口不存在".to_string()))?;
+    let webview = window
+        .webviews()
+        .into_iter()
+        .find(|w| w.label() == label)
+        .ok_or_else(|| CommandError::new("NEXUS_TAB_MISSING", "标签不存在".to_string()))?;
+    webview
+        .close()
+        .map_err(|err| CommandError::new("NEXUS_TAB_FAILED", err.to_string()))
+}
+
+/// 外壳命令：切换活动标签（其余隐藏）。
+pub fn activate_tab(app: &AppHandle, label: &str) -> AppResult<()> {
+    let window = app
+        .get_window(WINDOW_LABEL)
+        .ok_or_else(|| CommandError::new("NEXUS_WINDOW_MISSING", "浏览窗口不存在".to_string()))?;
+    let mut found = false;
+    for webview in window.webviews() {
+        if !webview.label().starts_with(TAB_PREFIX) {
+            continue;
+        }
+        let active = webview.label() == label;
+        if active {
+            let _ = webview.show();
+            let _ = webview.set_focus();
+            found = true;
+        } else {
+            let _ = webview.hide();
+        }
+    }
+    if !found {
+        return Err(CommandError::new("NEXUS_TAB_MISSING", "标签不存在".to_string()));
+    }
+    Ok(())
+}
+
+/// 外壳命令：导航当前活动标签。
+pub fn navigate(app: &AppHandle, label: &str, url: &str) -> AppResult<()> {
+    let window = app
+        .get_window(WINDOW_LABEL)
+        .ok_or_else(|| CommandError::new("NEXUS_WINDOW_MISSING", "浏览窗口不存在".to_string()))?;
+    let webview = window
+        .webviews()
+        .into_iter()
+        .find(|w| w.label() == label)
+        .ok_or_else(|| CommandError::new("NEXUS_TAB_MISSING", "标签不存在".to_string()))?;
+    webview
+        .navigate(safe_initial_url(url)?)
+        .map_err(|err| CommandError::new("NEXUS_NAV_FAILED", err.to_string()))
+}
+
+/// 外壳命令：后退/前进/刷新/主页（用 WebView eval 走 history）。
+pub fn history_action(app: &AppHandle, label: &str, action: &str) -> AppResult<()> {
+    let window = app
+        .get_window(WINDOW_LABEL)
+        .ok_or_else(|| CommandError::new("NEXUS_WINDOW_MISSING", "浏览窗口不存在".to_string()))?;
+    let webview = window
+        .webviews()
+        .into_iter()
+        .find(|w| w.label() == label)
+        .ok_or_else(|| CommandError::new("NEXUS_TAB_MISSING", "标签不存在".to_string()))?;
+    let script = match action {
+        "back" => "history.back()",
+        "forward" => "history.forward()",
+        "reload" => "location.reload()",
+        "home" => return navigate(app, label, NEXUS_HOME),
+        other => {
+            return Err(CommandError::new(
+                "NEXUS_ACTION_INVALID",
+                format!("未知操作：{other}"),
+            ))
+        }
+    };
+    webview
+        .eval(script)
+        .map_err(|err| CommandError::new("NEXUS_ACTION_FAILED", err.to_string()))
+}
+
+/// 窗口尺寸变化时重新布局（外壳固定高度，网页占剩余）。
+pub fn relayout(app: &AppHandle) -> AppResult<()> {
+    let window = app
+        .get_window(WINDOW_LABEL)
+        .ok_or_else(|| CommandError::new("NEXUS_WINDOW_MISSING", "浏览窗口不存在".to_string()))?;
+    let size = window
+        .inner_size()
+        .map_err(|err| CommandError::new("NEXUS_WINDOW_FAILED", err.to_string()))?;
+    let body_h = (size.height as f64 - SHELL_HEIGHT).max(200.0);
+    for webview in window.webviews() {
+        if webview.label() == SHELL_LABEL {
+            let _ = webview.set_size(LogicalSize::new(size.width as f64, SHELL_HEIGHT));
+        } else if webview.label().starts_with(TAB_PREFIX) {
+            let _ = webview.set_position(LogicalPosition::new(0.0, SHELL_HEIGHT));
+            let _ = webview.set_size(LogicalSize::new(size.width as f64, body_h));
+        }
+    }
     Ok(())
 }
 
@@ -150,6 +354,14 @@ mod tests {
         let nexus = nexus_profile_dir(dir);
         assert_eq!(nexus, dir.join("EBWebView-Nexus"));
         assert_ne!(nexus, dir.join("EBWebView"));
+        assert_ne!(shell_profile_dir(dir), nexus);
+    }
+
+    #[test]
+    fn tab_labels_are_prefixed() {
+        let label = next_tab_label();
+        assert!(label.starts_with(TAB_PREFIX));
+        assert!(label.strip_prefix(TAB_PREFIX).unwrap().parse::<usize>().is_ok());
     }
 
     #[test]
@@ -197,5 +409,12 @@ mod tests {
     #[test]
     fn nxm_scheme_is_detected_by_caller() {
         assert_eq!(parse("nxm://cyberpunk2077/mods/107").scheme(), "nxm");
+    }
+
+    #[test]
+    fn safe_initial_url_blocks_non_nexus() {
+        assert!(safe_initial_url("https://www.nexusmods.com/cyberpunk2077").is_ok());
+        assert!(safe_initial_url("https://evil.com/").is_err());
+        assert!(safe_initial_url("file:///C:/Windows/System32/calc.exe").is_err());
     }
 }

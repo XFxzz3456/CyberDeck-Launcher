@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Nexus Shell</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #111318; color: #e6e8eb; font: 12px/1.4 "Segoe UI", system-ui, sans-serif; }
+  #shell { display: flex; flex-direction: column; height: 100%; padding: 4px 8px; gap: 4px; }
+  .row { display: flex; align-items: center; gap: 6px; min-height: 30px; }
+  .tabs { flex: 1; display: flex; gap: 4px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+  .tab { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 5px; background: #1c1f26; border: 1px solid #2a2e38; cursor: pointer; white-space: nowrap; max-width: 180px; }
+  .tab.active { background: #2a2f3a; border-color: #d8a628; }
+  .tab span { overflow: hidden; text-overflow: ellipsis; }
+  .tab .x { color: #9aa0aa; }
+  button { background: #23272f; color: #e6e8eb; border: 1px solid #333945; border-radius: 5px; padding: 4px 10px; cursor: pointer; }
+  button:hover { background: #2d323c; }
+  button:disabled { opacity: .4; cursor: default; }
+  #url { flex: 1; background: #0e1014; color: #d8dbe0; border: 1px solid #2a2e38; border-radius: 5px; padding: 5px 8px; outline: none; }
+  #url:focus { border-color: #d8a628; }
+  #status { color: #8a919c; font-size: 11px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="shell">
+  <div class="row">
+    <div class="tabs" id="tabs"></div>
+    <button id="newtab" title="New tab">+</button>
+  </div>
+  <div class="row">
+    <button id="back" title="Back">&#8592;</button>
+    <button id="forward" title="Forward">&#8594;</button>
+    <button id="reload" title="Reload">&#8635;</button>
+    <button id="home" title="Home">&#8962;</button>
+    <input id="url" type="text" spellcheck="false" placeholder="https://www.nexusmods.com/cyberpunk2077" />
+    <button id="go" title="Go">Go</button>
+    <span id="status"></span>
+  </div>
+</div>
+<script type="module">
+const invoke = window.__TAURI_INTERNALS__?.invoke;
+const $ = (id) => document.getElementById(id);
+let tabs = [];
+let active = "";
+
+function status(msg) { $("status").textContent = msg || ""; }
+
+async function call(cmd, args = {}) {
+  if (!invoke) { status("Tauri IPC unavailable"); return null; }
+  try { return await invoke(cmd, args); }
+  catch (e) { status(String(e?.message || e)); return null; }
+}
+
+function render() {
+  const box = $("tabs");
+  box.innerHTML = "";
+  for (const t of tabs) {
+    const el = document.createElement("div");
+    el.className = "tab" + (t.label === active ? " active" : "");
+    el.title = t.url || t.title;
+    const name = document.createElement("span");
+    name.textContent = t.title || "Nexus";
+    const x = document.createElement("span");
+    x.className = "x";
+    x.textContent = "\u00d7";
+    x.addEventListener("click", async (ev) => {
+      ev.stopPropagation();
+      await call("nexus_browser_close_tab", { label: t.label });
+      await refresh();
+      if (t.label === active) {
+        await call("nexus_browser_activate_tab", { label: tabs[tabs.length - 1]?.label || "" });
+        await refresh();
+      }
+    });
+    el.append(name, x);
+    el.addEventListener("click", async () => {
+      await call("nexus_browser_activate_tab", { label: t.label });
+      active = t.label; render();
+    });
+    box.appendChild(el);
+  }
+  const cur = tabs.find((t) => t.label === active);
+  $("url").value = cur?.url || "https://www.nexusmods.com/cyberpunk2077";
+}
+
+async function refresh() {
+  const list = await call("nexus_browser_tabs");
+  if (!list) return;
+  tabs = list;
+  if (!tabs.some((t) => t.label === active)) active = tabs[tabs.length - 1]?.label || "";
+  render();
+}
+
+$("newtab").addEventListener("click", async () => {
+  const label = await call("nexus_browser_new_tab", { url: "https://www.nexusmods.com/cyberpunk2077" });
+  if (label) { active = label; await call("nexus_browser_activate_tab", { label }); await refresh(); }
+});
+$("go").addEventListener("click", async () => {
+  const url = $("url").value.trim();
+  if (!url) return;
+  const full = /^https?:\/\//.test(url) ? url : "https://" + url;
+  await call("nexus_browser_navigate", { label: active, url: full });
+  await refresh();
+});
+$("url").addEventListener("keydown", (e) => { if (e.key === "Enter") $("go").click(); });
+$("back").addEventListener("click", () => call("nexus_browser_history", { label: active, action: "back" }));
+$("forward").addEventListener("click", () => call("nexus_browser_history", { label: active, action: "forward" }));
+$("reload").addEventListener("click", () => call("nexus_browser_history", { label: active, action: "reload" }));
+$("home").addEventListener("click", async () => {
+  await call("nexus_browser_history", { label: active, action: "home" });
+  await refresh();
+});
+
+window.addEventListener("resize", () => call("nexus_browser_relayout"));
+refresh();
+</script>
+</body>
+</html>

@@ -4013,11 +4013,55 @@ fn log_startup(data_dir: &Path, note: &str) {
     }
 }
 
-/// 打开内置 Nexus 浏览窗口：独立 WebView，登录态与主窗口共享。
+/// 打开内置 Nexus 浏览窗口（QQ 式外壳：外壳 WebView + 网页 WebView）。
 /// 窗口内 `nxm://` 交既有收件箱，外部站点交系统浏览器。
 #[tauri::command]
 async fn open_nexus_browser(app: AppHandle, store: State<'_, Store>, mod_id: Option<u64>, file_id: Option<u64>) -> AppResult<()> {
     nexus_browser::open(&app, &store.data_dir, mod_id, file_id)
+}
+
+// ── 内置浏览器外壳命令（shell WebView 调用，网页 WebView 无权限）──
+
+/// 外壳首次挂载时拉取标签列表。
+#[tauri::command]
+fn nexus_browser_tabs(app: AppHandle) -> AppResult<Vec<nexus_browser::BrowserTab>> {
+    nexus_browser::list_tabs(&app)
+}
+
+/// 新建标签。地址必须是 nexusmods.com 站内，防注入。
+#[tauri::command]
+async fn nexus_browser_new_tab(app: AppHandle, store: State<'_, Store>, url: String) -> AppResult<String> {
+    nexus_browser::new_tab(&app, &store.data_dir, &url)
+}
+
+/// 关闭标签。
+#[tauri::command]
+fn nexus_browser_close_tab(app: AppHandle, label: String) -> AppResult<()> {
+    nexus_browser::close_tab(&app, &label)
+}
+
+/// 切换活动标签。
+#[tauri::command]
+fn nexus_browser_activate_tab(app: AppHandle, label: String) -> AppResult<()> {
+    nexus_browser::activate_tab(&app, &label)
+}
+
+/// 导航指定标签（地址白名单校验）。
+#[tauri::command]
+fn nexus_browser_navigate(app: AppHandle, label: String, url: String) -> AppResult<()> {
+    nexus_browser::navigate(&app, &label, &url)
+}
+
+/// 后退 / 前进 / 刷新 / 主页。
+#[tauri::command]
+fn nexus_browser_history(app: AppHandle, label: String, action: String) -> AppResult<()> {
+    nexus_browser::history_action(&app, &label, &action)
+}
+
+/// 窗口尺寸变化时重新布局各 WebView。
+#[tauri::command]
+fn nexus_browser_relayout(app: AppHandle) -> AppResult<()> {
+    nexus_browser::relayout(&app)
 }
 
 #[tauri::command]
@@ -5272,6 +5316,13 @@ pub fn run() {
             resolve_deep_scan_paths,
             open_url,
             open_nexus_browser,
+            nexus_browser_tabs,
+            nexus_browser_new_tab,
+            nexus_browser_close_tab,
+            nexus_browser_activate_tab,
+            nexus_browser_navigate,
+            nexus_browser_history,
+            nexus_browser_relayout,
             get_mod_settings,
             save_mod_setting,
             restore_mod_settings,
