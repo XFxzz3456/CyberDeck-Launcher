@@ -7,11 +7,13 @@
 | 项 | 实现 |
 |---|---|
 | 窗口 | `nexus-browser`，1280×860，可缩放，独立标题栏；重复点击复用并开新标签 |
-| 外壳 | `nexus-shell` WebView（顶部 92px）加载 `public/nexus-shell.html`：标签栏 / 地址栏 / 后退前进刷新主页；样式全部走启动器主题变量，与主窗口同皮肤 |
+| 外壳 | `nexus-shell` WebView（顶部 92px）加载 `public/nexus-shell-v2.html`：SVG 图标按钮、切角标签、锁形地址栏、发光强调线；样式全部走启动器主题变量，与主窗口同皮肤 |
 | 网页 | `nexus-tab-N` WebView（外壳下方）渲染 Nexus；每个标签独立 `data_directory`；**零 IPC 权限**（capability 按 webview 只授 `nexus-shell`） |
 | 标签标题 | `on_document_title_changed` 回调把真实标题推给外壳；地址随导航更新 |
 | 皮肤同步 | 主窗口 `shellTheme.ts` 监听主题属性变化，把计算后的 CSS 变量推给主进程；外壳启动/收到事件时拉取快照套用。45 个变量白名单防 CSS 注入 |
 | 落地页 | `https://www.nexusmods.com/cyberpunk2077` |
+| Cloudflare | 网页 WebView 用标准 Edge UA（默认 WebView2 UA 会被 Cloudflare 判为机器人，验证页永远失败）；白名单放行 `challenges.cloudflare.com` 等验证域名 |
+| 缓存规避 | 外壳文件名带 `-v2`：WebView2 会缓存 `App` 协议资源，同名 HTML 更新后不重建 profile 就看不到新样式 |
 | 登录态 | 独立 `cyberdeck-data/EBWebView-Nexus` 用户数据目录；需在窗口内单独登录 Nexus 一次，之后 Cookie 会留在该目录复用。不能共用主窗口的 `EBWebView`——Tauri 会在 data_directory 下再建一层同名目录，两窗口抢同一物理目录会让第二个 WebView2 `build()` 报 `0x80070490` |
 | 站内导航 | 仅 `nexusmods.com` 与 `*.nexusmods.com` 放行；`about:` / `data:` / `blob:` 放行（WebView 内部页） |
 | 外部链接 | 交给系统浏览器（`explorer` 转交，与 `open_url` 同一条成熟路径），窗口留在 Nexus |

@@ -36,6 +36,9 @@ pub const TAB_PREFIX: &str = "nexus-tab-";
 pub const SHELL_HEIGHT: f64 = 92.0;
 /// 默认落地页。
 pub const NEXUS_HOME: &str = "https://www.nexusmods.com/cyberpunk2077";
+/// 标准 Edge UA。WebView2 默认 UA 含 `HeadlessChrome` / 无完整 Accept 头，
+/// 会被 Cloudflare 判为机器人，验证页直接失败。这里伪装成正常 Edge 浏览器。
+pub const BROWSER_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0";
 
 static TAB_SEQ: AtomicUsize = AtomicUsize::new(0);
 
@@ -83,6 +86,10 @@ pub struct BrowserTab {
 }
 
 /// 允许在窗口内停留的站点：nexusmods.com 及其子域。
+///
+/// 另放行 Cloudflare Turnstile 验证域名：Nexus 用 Cloudflare 人机验证，
+/// 挑战脚本/iframe 来自 challenges.cloudflare.com；拦掉它验证页永远过不去，
+/// 用户只会看到「浏览器扩展或网络配置不兼容」。这些域名只承载验证，不放行任意站点。
 pub fn is_allowed_host(url: &tauri::Url) -> bool {
     if !matches!(url.scheme(), "http" | "https") {
         return false;
@@ -90,7 +97,11 @@ pub fn is_allowed_host(url: &tauri::Url) -> bool {
     url.host_str()
         .map(|host| {
             let host = host.to_ascii_lowercase();
-            host == "nexusmods.com" || host.ends_with(".nexusmods.com")
+            host == "nexusmods.com"
+                || host.ends_with(".nexusmods.com")
+                || host == "challenges.cloudflare.com"
+                || host == "cloudflare.com"
+                || host.ends_with(".cloudflare.com")
         })
         .unwrap_or(false)
 }
@@ -106,8 +117,11 @@ pub fn is_internal_scheme(url: &tauri::Url) -> bool {
 }
 
 /// 内置窗口专属的 WebView2 用户数据目录。
+///
+/// 带 `-v2` 后缀：UA 与导航白名单改动后，旧 profile 里缓存的 Cloudflare
+/// 失败页会被 WebView2 复用，导致改了代码仍看到同样的验证失败。换目录强制全新开始。
 pub fn nexus_profile_dir(data_dir: &Path) -> PathBuf {
-    data_dir.join("EBWebView-Nexus")
+    data_dir.join("EBWebView-Nexus-v2")
 }
 
 /// 外壳 WebView 的数据目录（与网页 WebView 分开，避免配置冲突）。
@@ -206,6 +220,7 @@ fn add_tab(app: &AppHandle, data_dir: &Path, url: tauri::Url) -> AppResult<Strin
 
     let _ = window.add_child(
         WebviewBuilder::new(&label, WebviewUrl::External(url))
+            .user_agent(BROWSER_UA)
             .data_directory(profile)
             .on_navigation(move |url| {
                 if is_allowed_host(url) || is_internal_scheme(url) {
@@ -262,7 +277,7 @@ pub fn open(app: &AppHandle, data_dir: &Path, mod_id: Option<u64>, file_id: Opti
     // 外壳 WebView：本地 HTML，顶部固定高度。与网页 WebView 用不同 data_directory。
     window
         .add_child(
-            WebviewBuilder::new(SHELL_LABEL, WebviewUrl::App("nexus-shell.html".into()))
+            WebviewBuilder::new(SHELL_LABEL, WebviewUrl::App("nexus-shell-v2.html".into()))
                 .data_directory(shell_profile_dir(data_dir)),
             LogicalPosition::new(0.0, 0.0),
             LogicalSize::new(1280.0, SHELL_HEIGHT),
@@ -470,7 +485,7 @@ mod tests {
     fn nexus_profile_is_separate_from_main_webview_profile() {
         let dir = std::path::Path::new("cyberdeck-data");
         let nexus = nexus_profile_dir(dir);
-        assert_eq!(nexus, dir.join("EBWebView-Nexus"));
+        assert_eq!(nexus, dir.join("EBWebView-Nexus-v2"));
         assert_ne!(nexus, dir.join("EBWebView"));
         assert_ne!(shell_profile_dir(dir), nexus);
     }
@@ -510,6 +525,14 @@ mod tests {
         assert!(!is_allowed_host(&parse("https://nexusmods.com.evil.com/")));
         assert!(!is_allowed_host(&parse("https://www.google.com/")));
         assert!(!is_allowed_host(&parse("nxm://cyberpunk2077/mods/107")));
+    }
+
+    /// Cloudflare Turnstile 验证域名必须放行，否则 Nexus 进不去。
+    #[test]
+    fn allows_cloudflare_challenge_hosts() {
+        assert!(is_allowed_host(&parse("https://challenges.cloudflare.com/turnstile/v0/api.js")));
+        assert!(is_allowed_host(&parse("https://www.cloudflare.com/")));
+        assert!(!is_allowed_host(&parse("https://challenges.cloudflare.com.evil.com/")));
     }
 
     #[test]
