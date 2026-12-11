@@ -2456,17 +2456,18 @@ fn remove_deployed_file(
 ) -> Result<bool, String> {
     let target = safe_join(game_root, &file.relative_path)
         .map_err(|err| format!("跳过不安全路径 {}：{err}", file.relative_path))?;
+    // 已消失的目标无文件可操作，也无法像游戏根目录一样解析短路径等别名。
+    let metadata = match fs::symlink_metadata(&target) {
+        Ok(metadata) => metadata,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(err) => return Err(format!("无法检查 {}：{err}", target.display())),
+    };
     if !is_within(game_root, &target) {
         return Err(format!(
             "拒绝删除游戏目录之外的文件：{}",
             target.display()
         ));
     }
-    let metadata = match fs::symlink_metadata(&target) {
-        Ok(metadata) => metadata,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-        Err(err) => return Err(format!("无法检查 {}：{err}", target.display())),
-    };
     let is_symlink = metadata.file_type().is_symlink();
     if !is_symlink && file.link_type == LinkType::HardLink && !trust_manifest {
         let source = PathBuf::from(&file.source);
@@ -3359,7 +3360,12 @@ mod tests {
         }
 
         let report = sync_physical_state(&store, Some(&game)).unwrap();
-        assert_eq!(report.removed.len(), 1, "拼不出完整副本 → 按孤儿清理");
+        assert_eq!(
+            report.removed.len(),
+            1,
+            "拼不出完整副本 → 按孤儿清理：{:?}",
+            report.warnings
+        );
         assert!(!kept.exists(), "游戏目录里的残留必须被清掉");
         let after = store.snapshot_data();
         assert!(after.mods.is_empty());

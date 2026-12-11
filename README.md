@@ -2,7 +2,7 @@
 
 专为《赛博朋克 2077》设计的 Windows 模组启动器。管理模组、调整加载顺序、定位冲突，也可以直接启动游戏。
 
-**v1.10.2 · 当前源码版本**
+**v1.10.3 · 当前源码版本**
 
 **[下载启动器](https://github.com/XFxzz3456/CyberDeck-Launcher/releases/latest)** · Windows 10 / 11 x64 · [更新记录](CHANGELOG.md) · [问题反馈](https://github.com/XFxzz3456/CyberDeck-Launcher/issues)
 

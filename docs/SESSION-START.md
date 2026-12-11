@@ -54,7 +54,7 @@ https://raw.githubusercontent.com/XFxzz3456/CyberDeck-Launcher/main/AGENTS.md
 
 | 项 | 值 |
 |---|---|
-| 版本 | **1.10.2**（含内置浏览器、冲突中心、下载中心的交互更新与恢复流程修复） |
+| 版本 | **1.10.3**（含内置浏览器、冲突中心、下载中心的交互更新与恢复流程修复） |
 | 远端 | `main` 含 1.8.4 全部提交；tag 最新 **`v1.8.4`**（`v1.8.3` 保留为上一版） |
 | 进度 | GitHub Issues **#1、#10、#11 已关闭**；**#2–#9 open**（长期功能轨道）；标签 `P0` / `P1` / `P2` / `migrated` |
 | 门禁基线 | 全量门禁 **39/39 全绿**（发版链路内再跑一次仍全绿）；`cargo test --lib` **399 passed / 2 ignored**；`tsc --noEmit` 0 错误；`i18n:check` 0 处、`i18n:unused` 0 条（词表 2300）；`cargo check --lib` 0 warning |
