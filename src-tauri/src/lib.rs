@@ -4076,6 +4076,24 @@ fn nexus_browser_theme() -> nexus_browser::ShellTheme {
     nexus_browser::current_theme()
 }
 
+/// 外壳命令：缩放当前标签。
+#[tauri::command]
+fn nexus_browser_set_zoom(app: AppHandle, label: String, factor: f64) -> AppResult<f64> {
+    nexus_browser::set_zoom(&app, &label, factor)
+}
+
+/// 外壳命令：读取标签缩放。
+#[tauri::command]
+fn nexus_browser_zoom(label: String) -> f64 {
+    nexus_browser::zoom_of(&label)
+}
+
+/// 外壳命令：自绘标题栏的窗口控制。
+#[tauri::command]
+fn nexus_browser_window_action(app: AppHandle, action: String) -> AppResult<()> {
+    nexus_browser::window_action(&app, &action)
+}
+
 #[tauri::command]
 fn open_url(store: State<'_, Store>, url: String) -> AppResult<()> {
     let trimmed = url.trim();
@@ -5337,6 +5355,9 @@ pub fn run() {
             nexus_browser_relayout,
             nexus_browser_publish_theme,
             nexus_browser_theme,
+            nexus_browser_set_zoom,
+            nexus_browser_zoom,
+            nexus_browser_window_action,
             get_mod_settings,
             save_mod_setting,
             restore_mod_settings,

@@ -6,8 +6,10 @@
 
 | 项 | 实现 |
 |---|---|
-| 窗口 | `nexus-browser`，1280×860，可缩放，独立标题栏；重复点击复用并开新标签 |
-| 外壳 | `nexus-shell` WebView（顶部 92px）加载 `public/nexus-shell-v2.html`：SVG 图标按钮、切角标签、锁形地址栏、发光强调线；样式全部走启动器主题变量，与主窗口同皮肤 |
+| 窗口 | `nexus-browser`，1280×860，可缩放，**无系统装饰**；外壳自绘标题栏（`data-tauri-drag-region="deep"` 拖动 + 双击最大化），重复点击复用并开新标签 |
+| 外壳 | `nexus-shell` WebView（顶部 128px = 34 标题栏 + 30 标签栏 + 30 地址栏 + 内边距）加载 `public/nexus-shell-v3.html`：SVG 图标按钮、切角标签、锁形地址栏、发光强调线；样式全部走启动器主题变量，与主窗口同皮肤 |
+| 缩放 | 地址栏右侧 −/百分比/+ 控件，点百分比回 100%；Ctrl+滚轮同样缩放；范围 0.5x–2.0x，新标签继承当前值 |
+| 系统浏览器 | 地址栏「外链」图标按钮调 `open_url`，用当前地址在默认浏览器打开 |
 | 网页 | `nexus-tab-N` WebView（外壳下方）渲染 Nexus；每个标签独立 `data_directory`；**零 IPC 权限**（capability 按 webview 只授 `nexus-shell`） |
 | 标签标题 | `on_document_title_changed` 回调把真实标题推给外壳；地址随导航更新 |
 | 皮肤同步 | 主窗口 `shellTheme.ts` 监听主题属性变化，把计算后的 CSS 变量推给主进程；外壳启动/收到事件时拉取快照套用。45 个变量白名单防 CSS 注入 |
@@ -27,7 +29,7 @@
 
 ## 已知边界（2026-12-11 收尾版，未真机验收）
 
-1. **多 WebView 仍是 unstable API**：`Window::add_child` 已编译通过、单测 9 条绿，但**尚未真机验证**。若 `add_child` 在本机失败，需退回单窗口方案。
+1. **多 WebView 仍是 unstable API**：`Window::add_child` 已编译通过、真机可创建窗口并加载 Nexus（2026-12-11 验证），但 API 仍标 unstable，Tauri 升级需回归。
 2. **标签切换焦点**：`activate_tab` 切完会立刻 `relayout` 强制重绘；Webview2 合成层的实际表现仍需真机确认。
 3. **窗口缩放**：`nexus_browser_relayout` 命令已实现，外壳 resize 时调用；布局是否正确需真机确认。
 4. **皮肤同步时机**：主窗口用 MutationObserver + 150ms debounce 推快照；外壳首次挂载时拉取，之后靠事件实时刷新。首次打开若主窗口尚未推过快照，外壳用内置 NCPD 默认值兜底。

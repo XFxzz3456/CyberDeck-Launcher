@@ -32,8 +32,8 @@ pub const WINDOW_LABEL: &str = "nexus-browser";
 pub const SHELL_LABEL: &str = "nexus-shell";
 /// 标签 WebView 前缀，序号由 TAB_SEQ 生成。
 pub const TAB_PREFIX: &str = "nexus-tab-";
-/// 外壳高度（逻辑像素）：标签栏 + 地址栏 + 按钮行。
-pub const SHELL_HEIGHT: f64 = 92.0;
+/// 外壳高度（逻辑像素）：标题栏 36 + 标签栏 30 + 地址栏 30 + 内边距。
+pub const SHELL_HEIGHT: f64 = 128.0;
 /// 默认落地页。
 pub const NEXUS_HOME: &str = "https://www.nexusmods.com/cyberpunk2077";
 /// 标准 Edge UA。WebView2 默认 UA 含 `HeadlessChrome` / 无完整 Accept 头，
@@ -73,6 +73,13 @@ static SHELL_THEME: OnceLock<Mutex<ShellTheme>> = OnceLock::new();
 
 fn shell_theme() -> &'static Mutex<ShellTheme> {
     SHELL_THEME.get_or_init(|| Mutex::new(ShellTheme::default()))
+}
+
+/// 每个标签的缩放比例（WebView 本身没有 getter，自己记一份）。
+static TAB_ZOOM: OnceLock<Mutex<HashMap<String, f64>>> = OnceLock::new();
+
+fn tab_zooms() -> &'static Mutex<HashMap<String, f64>> {
+    TAB_ZOOM.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
 /// 一条标签的对外描述（给外壳页面渲染）。
@@ -268,7 +275,9 @@ pub fn open(app: &AppHandle, data_dir: &Path, mod_id: Option<u64>, file_id: Opti
         .min_inner_size(900.0, 620.0)
         .center()
         .resizable(true)
-        .decorations(true)
+        // 关掉 Windows 系统标题栏：外壳 HTML 自绘标题栏（与主窗口同款），
+        // 拖动/双击最大化由 data-tauri-drag-region 交给 Tauri drag.js。
+        .decorations(false)
         .build()
         .map_err(|err| {
             CommandError::new("NEXUS_WINDOW_FAILED", format!("无法创建浏览窗口：{err}"))
@@ -277,7 +286,7 @@ pub fn open(app: &AppHandle, data_dir: &Path, mod_id: Option<u64>, file_id: Opti
     // 外壳 WebView：本地 HTML，顶部固定高度。与网页 WebView 用不同 data_directory。
     window
         .add_child(
-            WebviewBuilder::new(SHELL_LABEL, WebviewUrl::App("nexus-shell-v2.html".into()))
+            WebviewBuilder::new(SHELL_LABEL, WebviewUrl::App("nexus-shell-v3.html".into()))
                 .data_directory(shell_profile_dir(data_dir)),
             LogicalPosition::new(0.0, 0.0),
             LogicalSize::new(1280.0, SHELL_HEIGHT),
@@ -473,6 +482,68 @@ pub fn current_theme() -> ShellTheme {
         .clone()
 }
 
+/// 缩放范围钳制（0.5x–2.0x），抽成纯函数便于测试。
+fn clamp_zoom(factor: f64) -> f64 {
+    if !factor.is_finite() { return 1.0; }
+    factor.clamp(0.5, 2.0)
+}
+
+/// 设置标签缩放（0.5–2.0）。新标签继承当前缩放值，避免每次开标签都回到 100%。
+pub fn set_zoom(app: &AppHandle, label: &str, factor: f64) -> AppResult<f64> {
+    let factor = clamp_zoom(factor);
+    let window = app
+        .get_window(WINDOW_LABEL)
+        .ok_or_else(|| CommandError::new("NEXUS_WINDOW_MISSING", "浏览窗口不存在".to_string()))?;
+    let webview = window
+        .webviews()
+        .into_iter()
+        .find(|w| w.label() == label)
+        .ok_or_else(|| CommandError::new("NEXUS_TAB_MISSING", "标签不存在".to_string()))?;
+    webview
+        .set_zoom(factor)
+        .map_err(|err| CommandError::new("NEXUS_ZOOM_FAILED", err.to_string()))?;
+    {
+        let mut zooms = tab_zooms().lock().unwrap_or_else(|e| e.into_inner());
+        zooms.insert(label.to_string(), factor);
+    }
+    Ok(factor)
+}
+
+/// 读取标签当前缩放。
+pub fn zoom_of(label: &str) -> f64 {
+    tab_zooms()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(label)
+        .copied()
+        .unwrap_or(1.0)
+}
+
+/// 窗口控制：外壳自绘标题栏用（窗口无系统装饰）。
+pub fn window_action(app: &AppHandle, action: &str) -> AppResult<()> {
+    let window = app
+        .get_window(WINDOW_LABEL)
+        .ok_or_else(|| CommandError::new("NEXUS_WINDOW_MISSING", "浏览窗口不存在".to_string()))?;
+    match action {
+        "minimize" => window.minimize(),
+        "maximize" => {
+            if window.is_maximized().unwrap_or(false) {
+                window.unmaximize()
+            } else {
+                window.maximize()
+            }
+        }
+        "close" => window.close(),
+        other => {
+            return Err(CommandError::new(
+                "NEXUS_ACTION_INVALID",
+                format!("未知窗口操作：{other}"),
+            ))
+        }
+    }
+    .map_err(|err| CommandError::new("NEXUS_WINDOW_FAILED", err.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -550,6 +621,14 @@ mod tests {
     #[test]
     fn nxm_scheme_is_detected_by_caller() {
         assert_eq!(parse("nxm://cyberpunk2077/mods/107").scheme(), "nxm");
+    }
+
+    #[test]
+    fn zoom_is_clamped_to_sane_range() {
+        assert_eq!(clamp_zoom(0.1), 0.5);
+        assert_eq!(clamp_zoom(5.0), 2.0);
+        assert_eq!(clamp_zoom(1.0), 1.0);
+        assert_eq!(clamp_zoom(f64::NAN), 1.0);
     }
 
     #[test]
