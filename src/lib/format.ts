@@ -13,6 +13,32 @@ import {
 } from "lucide-react";
 import { t } from "../i18n";
 
+/**
+ * 清掉 Nexus 作者描述里的 BBCode 标记。
+ *
+ * Nexus 的 summary / description 是 BBCode 原文，作者常写
+ * `[color=#00ff00][size=3]标题[/size][/color]`。模组库卡片和详情抽屉直接显示会变乱码。
+ * 这里只剥标记、保留文字；不解析成富文本，避免在卡片里引入不可控样式。
+ * 与 NexusView 内的历史实现保持一致，后续统一走这里。
+ */
+export function stripBbcode(text: string | null | undefined): string {
+  if (!text) return "";
+  return text
+    .replace(/\[\/?(?:b|i|u|s|size|color|font|center|left|right|quote|code|spoiler|list|\*|img|url)[^\]]*\]/gi, "")
+    .replace(/\r/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/**
+ * 收编模组的历史占位描述不是作者写的介绍，展示成「介绍」会显得空缺。
+ * 真正的来源提示由卡片上的「接管」标签承担，这里统一回退到“没有附加说明”。
+ */
+export function displayDescription(text: string | null | undefined): string {
+  const cleaned = stripBbcode(text);
+  return cleaned === t("modCard.adoptedPlaceholderDescription") ? "" : cleaned;
+}
+
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
   const units = ["B", "KB", "MB", "GB", "TB"];

@@ -1505,6 +1505,7 @@ export const zhCN = {
     toggleAria: "{action} {name}",
     adoptedTag: "接管",
     adoptedTagTitle: "该模组由外部工具（如 Vortex）部署后收编进库，物理文件不在启动器暂存区",
+    adoptedPlaceholderDescription: "由外部工具（如 Vortex）部署、经「收编」纳入启动器管理。",
     unknownAuthor: "Unknown author",
     updateTitle: "Nexus 有新版本，点开详情去下载页",
     updateTitleVersion: "Nexus 有新版本 v{version}，点开详情去下载页",

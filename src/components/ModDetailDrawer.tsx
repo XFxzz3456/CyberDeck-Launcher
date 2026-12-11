@@ -23,7 +23,7 @@ import {
 import type { ConflictInfo, ModEntry, UpdateBackup } from "../types";
 import type { EffectiveDependency } from "../lib/dependencies";
 import { CATEGORIES, LAYOUT_LABEL_KEY } from "../types";
-import { formatBytes, formatDate, relativeTime } from "../lib/format";
+import { displayDescription, formatBytes, formatDate, relativeTime } from "../lib/format";
 import { CoverArt } from "./CoverArt";
 import { Badge, Modal, Spinner, Toggle } from "./ui";
 import { ModSettingsPanel } from "./ModSettingsPanel";
@@ -447,7 +447,7 @@ export function ModDetailDrawer({
             </div>
           ) : null}
 
-          {mod.description ? <p className="drawer-desc">{mod.description}</p> : null}
+          {displayDescription(mod.description) ? <p className="drawer-desc">{displayDescription(mod.description)}</p> : null}
 
           {mod.warnings.length > 0 ? (
             <div className="drawer-warnings">

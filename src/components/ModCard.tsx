@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { AlertTriangle, Check, Link2, MoreHorizontal, PackageSearch } from "lucide-react";
 import type { ConflictInfo, ModEntry } from "../types";
-import { formatBytes } from "../lib/format";
+import { displayDescription, formatBytes } from "../lib/format";
 import { modCardHover, modCardTap, useMotionSprings } from "../lib/motion";
 import { useMotionEnabled } from "../lib/preferences";
 import { CoverArt } from "./CoverArt";
@@ -267,7 +267,7 @@ export function ModCard({
         </div>
         {/* 双语卡片多了一行标题，描述收到一行以保住固定高度的余量（调用方补好样式后可回退）。 */}
         <p className="mod-desc" style={hasTranslatedName ? { WebkitLineClamp: 1 } : undefined}>
-          {mod.description || t("modCard.noDescription")}
+          {displayDescription(mod.description) || t("modCard.noDescription")}
         </p>
         <div className="mod-meta">
           <span>{mod.fileCount} {t("modCard.filesLabel")}</span>

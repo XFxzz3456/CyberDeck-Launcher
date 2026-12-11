@@ -27,6 +27,40 @@ const GAME_DOMAIN: &str = "cyberpunk2077";
 const API_BASE: &str = "https://api.nexusmods.com/v1";
 const MAX_DOWNLOAD_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 
+/// 剥掉 Nexus 描述里的 BBCode 标记，只保留可见文字。
+///
+/// Nexus 的 summary/description 是作者填的 BBCode（常见于 `[color=...][size=3]`），
+/// 直接写进 ModEntry.description 会让模组库显示成乱码。这里不解析成富文本，
+/// 避免把站点样式带进启动器；前端也有一层同样的清洗兜底旧数据。
+fn strip_bbcode(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut in_tag = false;
+    for ch in text.chars() {
+        if in_tag {
+            if ch == ']' {
+                in_tag = false;
+            }
+            continue;
+        }
+        if ch == '[' {
+            in_tag = true;
+            continue;
+        }
+        out.push(ch);
+    }
+    out.replace('\r', "")
+        .split("\n")
+        .fold(String::with_capacity(out.len()), |mut acc, line| {
+            if !(line.trim().is_empty() && acc.ends_with("\n\n")) {
+                acc.push_str(line);
+                acc.push('\n');
+            }
+            acc
+        })
+        .trim()
+        .to_string()
+}
+
 pub fn key_path(store: &Store) -> PathBuf {
     key_path_from(&store.data_dir)
 }
@@ -448,13 +482,14 @@ pub fn detail(store: &Store, mod_id: u64) -> AppResult<NexusModDetail> {
         &key,
         &format!("{API_BASE}/games/{GAME_DOMAIN}/mods/{mod_id}.json"),
     )?;
-    let description = raw
-        .description
-        .clone()
-        .unwrap_or_default()
-        .chars()
-        .take(20_000)
-        .collect::<String>();
+    let description = strip_bbcode(
+        &raw.description
+            .clone()
+            .unwrap_or_default()
+            .chars()
+            .take(20_000)
+            .collect::<String>(),
+    );
     let files_raw: ApiFiles = get_json(
         &client,
         &key,
@@ -889,7 +924,7 @@ pub fn enrich_metadata(store: &Store) -> AppResult<crate::schema::NexusEnrichRep
                 crate::installer::apply_nexus_category(entry, &item.category);
             }
             if !item.summary.trim().is_empty() {
-                entry.description = item.summary;
+                entry.description = strip_bbcode(&item.summary);
             }
             entry.nexus = Some(NexusRef {
                 mod_id: item.mod_id,
@@ -1803,5 +1838,21 @@ mod link_choice_tests {
         ];
         // 相等时保留靠前的，避免同一网络下每次选中不同域名。
         assert_eq!(choose_fastest(&probes), 0);
+    }
+
+    #[test]
+    fn strips_bbcode_tags_from_description() {
+        let raw = "[color=#00ff00][size=3]Browser Extension Framework[/size][/color] by r457\r\n[url=https://example.com]link[/url]";
+        assert_eq!(
+            super::strip_bbcode(raw),
+            "Browser Extension Framework by r457\nlink"
+        );
+    }
+
+    #[test]
+    fn strip_bbcode_collapses_blank_lines_and_handles_plain_text() {
+        assert_eq!(super::strip_bbcode("a\n\n\n\nb"), "a\n\nb");
+        assert_eq!(super::strip_bbcode("  plain text  "), "plain text");
+        assert_eq!(super::strip_bbcode(""), "");
     }
 }

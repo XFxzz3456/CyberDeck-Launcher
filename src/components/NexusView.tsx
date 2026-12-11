@@ -22,7 +22,7 @@ import type {
   NexusStatus,
 } from "../types";
 import { api, isTauri, normalizeError } from "../lib/api";
-import { formatBytes, relativeTime } from "../lib/format";
+import { formatBytes, relativeTime, stripBbcode } from "../lib/format";
 import { notifyNexusStatusChanged, onNexusStatusChanged } from "../lib/nexusBus";
 import { t } from "../i18n";
 import { Badge, Modal, Spinner } from "./ui";
@@ -35,14 +35,6 @@ const SECTIONS: Array<{ id: NexusSection; label: string; detail: string }> = [
   { id: "latest_added", label: t("nexus.sectionLatest"), detail: t("nexus.sectionLatestDetail") },
   { id: "latest_updated", label: t("nexus.sectionUpdated"), detail: t("nexus.sectionUpdatedDetail") },
 ];
-
-function stripBbcode(text: string): string {
-  return text
-    .replace(/\[\/?(?:b|i|u|s|size|color|font|center|left|right|quote|code|spoiler|list|\*|img|url)[^\]]*\]/gi, "")
-    .replace(/\r/g, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
 
 function modInitials(name: string): string {
   return name
