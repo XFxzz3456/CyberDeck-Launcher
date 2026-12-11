@@ -11,7 +11,9 @@
 //!   （2026-11-10 自检 P1-2）。
 //! - 不关 WebView2 沙箱：这个窗口会加载第三方 CDN 与广告，`--no-sandbox` 等于把渲染进程
 //!   的隔离也一起关掉，没有收益只有风险。
-//! - 与主窗口共用 `EBWebView` 数据目录，登录状态天然共享（同进程多 WebView）。
+//! - 使用独立的 `EBWebView-Nexus` 用户数据目录。不能复用主窗口的 `EBWebView`：
+//!   Tauri 会在 data_directory 下再建一层同名目录，两窗口会抢同一个物理目录，
+//!   第二个 WebView2 build() 报 `0x80070490`。代价是登录态不共享，需在窗口内单独登录一次。
 
 use std::path::Path;
 
@@ -53,6 +55,15 @@ pub fn is_internal_scheme(url: &tauri::Url) -> bool {
     matches!(url.scheme(), "about" | "data" | "blob")
 }
 
+/// 内置窗口专属的 WebView2 用户数据目录。
+///
+/// 必须是主窗口 `EBWebView` 的同级独立目录：两窗口共用时，Tauri 在各自
+/// data_directory 下再建一层 `EBWebView`，实际落到同一个物理路径，第二个
+/// WebView2 进程抢不到锁，`build()` 报 `0x80070490`。
+pub fn nexus_profile_dir(data_dir: &Path) -> std::path::PathBuf {
+    data_dir.join("EBWebView-Nexus")
+}
+
 /// 打开（或聚焦）内置 Nexus 窗口。
 pub fn open(app: &AppHandle, data_dir: &Path, mod_id: Option<u64>, file_id: Option<u64>) -> AppResult<()> {
     let mut home = NEXUS_HOME
@@ -78,8 +89,14 @@ pub fn open(app: &AppHandle, data_dir: &Path, mod_id: Option<u64>, file_id: Opti
         return Ok(());
     }
 
-    // 与主窗口同一份 WebView2 用户数据目录：Cookie / 登录态共享。
-    let profile = data_dir.join("EBWebView");
+    // 独立 WebView2 用户数据目录。
+    //
+    // 原实现复用主窗口的 EBWebView，想顺带共享 Cookie；真机实测 build() 报
+    // `0x80070490`（元素未找到）：Tauri 在 data_directory 下还会再建一层
+    // EBWebView，主窗口与子窗口实际指向同一个物理目录，第二个 WebView2 进程
+    // 抢不到锁。改成同级独立目录后窗口可正常创建，代价是登录态不共享——
+    // 在内置窗口里单独登录一次 Nexus 即可，Cookie 会留在这个目录里复用。
+    let profile = nexus_profile_dir(data_dir);
     let handle = app.clone();
 
     WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::External(home))
@@ -125,6 +142,14 @@ mod tests {
 
     fn parse(value: &str) -> tauri::Url {
         value.parse().expect("test url")
+    }
+
+    #[test]
+    fn nexus_profile_is_separate_from_main_webview_profile() {
+        let dir = std::path::Path::new("cyberdeck-data");
+        let nexus = nexus_profile_dir(dir);
+        assert_eq!(nexus, dir.join("EBWebView-Nexus"));
+        assert_ne!(nexus, dir.join("EBWebView"));
     }
 
     #[test]
