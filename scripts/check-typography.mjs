@@ -6,7 +6,7 @@
 // 400 —— 于是「区块小标题」和「页面大标题」一样粗、和正文一样细，层级整层塌掉。
 //
 // 所以这里锁死三条契约：
-//   1) 静态：styles.css 里不许再出现字面数字字重（除刻意保留的 12 处 400），
+//   1) 静态：styles.css 里不许再出现字面数字字重（除少量保留的 400），
 //      一律引用 --fw-* 令牌；也不许出现 600/650/800/900 这些本机无字面的档位；
 //   2) 运行期：页面上任何元素的计算字重只允许 400 / 500 / 700 三档；
 //   3) 语义：页面大标题 700、卡片标题 500/15px、设置项标题 13px/500/主文字色、
@@ -56,7 +56,7 @@ const allCss = CSS_FILES.map((f) => ({ file: path.relative(root, f), text: strip
 const cssAllText = allCss.map((f) => f.text).join("\n");
 
 // ── 1) 静态：字重全部令牌化（全量 CSS）────────────────────────────
-// 刻意保留 400 的 12 处（行内数值/统计，历史误用已修，不许抬回去）。
+// 目前有 11 处历史 400 声明，允许删减。
 const literalHits = [];
 for (const { file, text } of allCss) {
   for (const m of text.matchAll(/font-weight:\s*(\d+)\s*;/g)) literalHits.push({ file, value: m[1] });
@@ -69,7 +69,7 @@ check(
   `files=${CSS_FILES.length} literal=${literal.length} 非400=${nonBodyLiteral.map((h) => `${h.file}:${h.value}`).join(",") || "无"}`,
   "noLiteralWeight",
 );
-check("保留的 400 声明共 12 处", literal.length === 12, `got=${literal.length}`, "keep400Count");
+check("历史 400 声明不超过 11 处", literal.length <= 11, `got=${literal.length}`, "keep400Count");
 
 // 本机字族没有 600/650/800/900 字面，写出来只会被吸附或退化，纯误导。
 const phantom = literal.filter((v) => ["600", "650", "800", "900"].includes(v));

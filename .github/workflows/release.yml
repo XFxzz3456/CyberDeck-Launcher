@@ -237,8 +237,8 @@ jobs:
              别只把 exe 单独拖出来：同目录的 WebView2Loader.dll 和 cyberdeck-data
              文件夹都要跟着走，否则会丢配置或者起不来。
 
-          2. 数据都在 cyberdeck-data 里。想备份就整个文件夹压缩；想恢复出厂状态
-             就删掉它，下次启动会重新生成。
+          2. 数据保存在 cyberdeck-data 里。换电脑或升级前，可以备份整个文件夹。
+             如果要重置配置，先在启动器内恢复原始状态并确认没有部署残留。
 
           3. 运行环境：Windows 10/11 x64 + Microsoft Edge WebView2 运行时。
              系统一般已自带；没有的话装一次微软官方的 WebView2 Runtime。
@@ -253,7 +253,7 @@ jobs:
           Set-Content -Path (Join-Path $stage "使用说明.txt") -Value $readme -Encoding utf8
 
           $dataNote = @"
-          这个目录保存启动器自己的数据，删掉等于恢复出厂设置。
+          这个目录保存启动器的设置、模组源文件和部署记录。请在升级时完整保留。
 
             launcher-state.json   设置、模组清单、存档关联
             staging/              导入但还没部署的模组暂存区

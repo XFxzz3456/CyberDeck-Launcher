@@ -422,7 +422,7 @@ await scene(browser, "import-review.png", { theme: "ncpd" }, async (p) => {
   return shotClip(p, ".modal", "import-review.png", 10);
 });
 
-// 任务队列：同一次导入会留下任务行，关掉弹窗后右下角浮层里能看到
+// 任务队列：同一次导入会留下任务行，关掉弹窗后在下载中心展开
 await scene(browser, "task-center.png", { theme: "ncpd" }, async (p) => {
   await runImport(p, ["Hardcore2077-0.7.1.zip", "DogtownVibes-1.0.3.zip"]);
   await waitImportDone(p);
