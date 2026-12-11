@@ -16,13 +16,14 @@ use crate::snapshots::{list_snapshots, EnvSnapshot};
 use crate::store::now_iso;
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SaveRisk {
-    pub kind: String,        // timelineDiff | dependencyGap | frameworkGap
+    pub kind: String,        // timelineDiff | dependencyGap | frameworkGap | newerGameVersion
     pub severity: String,    // info | warning | critical
     pub mod_ids: Vec<String>,
     pub message: String,
@@ -36,6 +37,7 @@ pub struct SaveGameEntry {
     pub last_played: u64,
     pub size_bytes: u64,
     pub screenshot: Option<String>,
+    pub build_patch: Option<String>,
     pub risks: Vec<SaveRisk>,
 }
 
@@ -168,6 +170,58 @@ fn snapshot_before<'a>(snapshots: &'a [EnvSnapshot], epoch: u64) -> Option<&'a E
         .max_by_key(|s| iso_to_epoch(&s.created_at).unwrap_or(0))
 }
 
+/// CDPR writes 2.31 in metadata and can write 2.3.1 in the executable resource.
+fn patch_digits(raw: &str) -> Option<String> {
+    let mut parts = raw.trim().split('.');
+    if parts.next()? != "2" {
+        return None;
+    }
+    let minor = parts.next()?;
+    let hotfix = parts.next().unwrap_or("");
+    if minor.is_empty() || parts.next().is_some() {
+        return None;
+    }
+    let digits = format!("{minor}{hotfix}");
+    if !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    Some(digits.trim_end_matches('0').to_owned())
+}
+
+fn read_build_patch(dir: &Path) -> Option<String> {
+    const MAX_METADATA: u64 = 1024 * 1024;
+    let mut candidates = fs::read_dir(dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let name = entry.file_name();
+            let name = name.to_str()?;
+            let version = if name == "metadata.json" {
+                0
+            } else {
+                name.strip_prefix("metadata.")?.strip_suffix(".json")?.parse::<u32>().ok()?
+            };
+            let path = entry.path();
+            if !entry.file_type().ok()?.is_file() || !crate::store::is_within(dir, &path) {
+                return None;
+            }
+            Some((version, path))
+        })
+        .collect::<Vec<_>>();
+    candidates.sort_unstable_by(|a, b| b.cmp(a));
+    candidates.into_iter().find_map(|(_, path)| {
+        let mut bytes = Vec::new();
+        fs::File::open(path).ok()?.take(MAX_METADATA + 1).read_to_end(&mut bytes).ok()?;
+        if bytes.len() as u64 > MAX_METADATA {
+            return None;
+        }
+        let document: serde_json::Value =
+            serde_json::from_slice(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes)).ok()?;
+        let value = document.pointer("/Data/metadata/buildPatch")?.as_str()?.trim();
+        patch_digits(value).map(|_| value.to_owned())
+    })
+}
+
 pub fn scan_saves(
     state: &AppStateData,
     game: Option<&GameInfo>,
@@ -209,6 +263,9 @@ pub fn scan_saves(
         .map(|info| framework_statuses(Path::new(&info.root)))
         .unwrap_or_default();
     let dependency_report = build_dependency_report(&state.mods, &current_frameworks);
+    let current_patch = game
+        .and_then(|info| crate::game::save_compatibility_version(Path::new(&info.root)))
+        .and_then(|version| Some((patch_digits(&version)?, version)));
 
     // ── 规则 B：依赖缺口（当前启用集合本身的硬伤，影响所有存档）──
     // 2026-11-14 #11①：以前这段在 `for dir in save_dirs` 里面，等于把同一批
@@ -252,6 +309,19 @@ pub fn scan_saves(
             .map(|p| p.to_string_lossy().to_string());
 
         let mut risks = Vec::new();
+        let build_patch = read_build_patch(&dir);
+        if let (Some(save_patch), Some((game_digits, game_patch))) = (&build_patch, &current_patch) {
+            if patch_digits(save_patch).is_some_and(|digits| digits.as_str() > game_digits.as_str()) {
+                risks.push(SaveRisk {
+                    kind: "newerGameVersion".to_string(),
+                    severity: "critical".to_string(),
+                    mod_ids: vec![],
+                    message: format!(
+                        "此存档由 {save_patch} 版游戏写入，当前游戏为 {game_patch}。旧版游戏可能无法读取，请切换到相同或更新版本再试。"
+                    ),
+                });
+            }
+        }
 
         // ── 规则 A：时间线差异 ────────────────────────────────────
         if let Some(snap) = snapshot_before(&snapshots, epoch) {
@@ -335,6 +405,7 @@ pub fn scan_saves(
             last_played: epoch,
             size_bytes: dir_size(&dir),
             screenshot,
+            build_patch,
             risks,
         });
     }
@@ -355,6 +426,14 @@ pub fn scan_saves(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compares_save_patch_with_executable_product_version() {
+        assert_eq!(patch_digits("2.31"), patch_digits("2.3.1"));
+        assert!(patch_digits("2.5") > patch_digits("2.31"));
+        assert!(patch_digits("2.21") < patch_digits("2.5"));
+        assert_eq!(patch_digits("3.0.80.51928"), None);
+    }
 
     #[test]
     fn iso_epoch_is_stable() {

@@ -2817,8 +2817,10 @@ async fn mods_translate(
 
 /// AI 汉化（T5）：只读计划，不联网、不落盘。
 #[tauri::command]
-fn ai_loc_plan(store: State<'_, Store>, mod_id: String) -> AppResult<schema::AiLocPlan> {
-    ailoc::plan(store.inner(), &mod_id)
+async fn ai_loc_plan(app: tauri::AppHandle, mod_id: String) -> AppResult<schema::AiLocPlan> {
+    tauri::async_runtime::spawn_blocking(move || {
+        ailoc::plan(app.state::<Store>().inner(), &mod_id)
+    }).await.map_err(|err| CommandError::new("AI_LOC_TASK", err.to_string()))?
 }
 
 /// AI 汉化（T5）：翻译 + 生成覆盖层 + 打包 + 部署。
@@ -4014,8 +4016,8 @@ fn log_startup(data_dir: &Path, note: &str) {
 /// 打开内置 Nexus 浏览窗口：独立 WebView，登录态与主窗口共享。
 /// 窗口内 `nxm://` 交既有收件箱，外部站点交系统浏览器。
 #[tauri::command]
-fn open_nexus_browser(app: AppHandle, store: State<'_, Store>) -> AppResult<()> {
-    nexus_browser::open(&app, &store.data_dir)
+async fn open_nexus_browser(app: AppHandle, store: State<'_, Store>, mod_id: Option<u64>, file_id: Option<u64>) -> AppResult<()> {
+    nexus_browser::open(&app, &store.data_dir, mod_id, file_id)
 }
 
 #[tauri::command]
@@ -4230,7 +4232,13 @@ fn inspect_launch(store: State<'_, Store>) -> AppResult<game::LaunchCheck> {
 }
 
 #[tauri::command]
-fn launch_game(store: State<'_, Store>) -> AppResult<LaunchResult> {
+async fn launch_game(app: tauri::AppHandle, acknowledge_environment: Option<bool>) -> AppResult<LaunchResult> {
+    tauri::async_runtime::spawn_blocking(move || {
+        launch_game_checked(app.state::<Store>(), acknowledge_environment.unwrap_or(false))
+    }).await.map_err(|err| CommandError::new("LAUNCH_TASK_FAILED", err.to_string()))?
+}
+
+fn launch_game_checked(store: State<'_, Store>, acknowledge_environment: bool) -> AppResult<LaunchResult> {
     // 先短锁取快照：进程探测与 spawn 都在锁外做（安全不变量：Mutex 内不做 IO）。
     let data = store.snapshot_data();
     let game = current_game(&data)?;
@@ -4248,6 +4256,15 @@ fn launch_game(store: State<'_, Store>) -> AppResult<LaunchResult> {
                 current_version.unwrap_or("未知"),
             ),
         ));
+    }
+
+    if !acknowledge_environment && !game::process_running(game::GAME_EXE) {
+        let issues = diagnostics::launch_environment_issues(&data, Path::new(&game.root));
+        if !issues.is_empty() {
+            let detail = issues.iter().map(|issue| format!("{}。{}", issue.title, issue.detail))
+                .collect::<Vec<_>>().join("\n\n");
+            return Err(CommandError::new("LAUNCH_ENVIRONMENT_WARNING", detail));
+        }
     }
 
     let redmod_enabled = data

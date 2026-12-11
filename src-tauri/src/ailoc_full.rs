@@ -25,7 +25,7 @@ use serde_json::Value;
 use walkdir::WalkDir;
 
 use crate::installer::file_stamp;
-use crate::schema::{AppResult, DeployedFile, LinkType, ModEntry};
+use crate::schema::{AiLocCoverage, AppResult, DeployedFile, LinkType, ModEntry};
 use crate::store::{now_iso, safe_join, Store};
 
 const MAX_CARRIER_FILES: usize = 24;
@@ -117,6 +117,73 @@ pub fn planned_overlays(entry: &ModEntry, staging: &Path) -> Vec<String> {
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect()
+}
+
+/// Audit visible literals independently of the narrower automatic rewrite rules.
+pub fn scan_menu_coverage(entry: &ModEntry, staging: &Path, game_root: Option<&Path>) -> Vec<AiLocCoverage> {
+    static MENU: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r#"(?i)@runtimeProperty\("ModSettings\.(mod|category|displayName|description|displayValues\.[^"]+)"\s*,\s*"((?:\\.|[^"\\])*)""#,
+            r#"|\b(ImGui\.(?:Begin|Text|TextWrapped|Button|Checkbox|SetTooltip)\(\s*|\w+\.addTab\(\s*"[^"]*"\s*,\s*)(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)')"#,
+            r#"|\b(modDisplayName|titleIsEnabled|titleIsDisabled|titleIsPreGame|title|tooltips|header\d*)\s*=\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)')"#,
+        )).expect("menu coverage regex")
+    });
+    let mut files = BTreeMap::new();
+    let script = |path: &Path| path.extension().and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ["lua", "reds", "redscript"].iter().any(|kind| ext.eq_ignore_ascii_case(kind)));
+    let mut deployed_sources = BTreeSet::new();
+    if let Some(root) = game_root {
+        for file in &entry.deployed_files {
+            if let Ok(path) = safe_join(root, &file.relative_path) {
+                if script(&path) && path.is_file() && crate::store::is_within(root, &path) {
+                    files.insert(file.relative_path.clone(), (path, true));
+                    if let Ok(source) = fs::canonicalize(&file.source) {
+                        deployed_sources.insert(source);
+                    }
+                }
+            }
+        }
+    }
+    for item in WalkDir::new(staging).max_depth(12).into_iter().filter_map(Result::ok) {
+        let path = item.path();
+        if item.file_type().is_file() && script(path)
+            && !fs::canonicalize(path).is_ok_and(|path| deployed_sources.contains(&path))
+        {
+            if let Ok(relative) = path.strip_prefix(staging) {
+                files.entry(relative.to_string_lossy().replace('\\', "/"))
+                    .or_insert_with(|| (path.to_owned(), false));
+            }
+        }
+    }
+    let mut rows = Vec::new();
+    for (file, (path, deployed)) in files {
+        if !fs::metadata(&path).is_ok_and(|meta| meta.len() <= 2 * 1024 * 1024) {
+            continue;
+        }
+        let Ok(raw) = fs::read_to_string(path) else { continue };
+        for (line, value) in raw.lines().enumerate() {
+            let value = value.trim_start();
+            if value.starts_with("--") || value.starts_with("//") {
+                continue;
+            }
+            for captures in MENU.captures_iter(value) {
+                let Some(text) = [2, 4, 5, 7, 8].into_iter().find_map(|index| captures.get(index)) else { continue };
+                if text.as_str().trim().is_empty() {
+                    continue;
+                }
+                rows.push(AiLocCoverage {
+                    source_file: file.clone(),
+                    location: (line + 1).to_string(),
+                    text: text.as_str().chars().take(500).collect(),
+                    deployed,
+                });
+                if rows.len() == 1200 {
+                    return rows;
+                }
+            }
+        }
+    }
+    rows
 }
 
 // ── P1：CR2W 可读 JSON ──────────────────────────────────────────────────────

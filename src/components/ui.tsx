@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useIsPresent, type Variants } from "framer-motion";
-import { AlertTriangle, CheckCircle2, Info, LoaderCircle, Pin, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronRight, Info, LoaderCircle, Pin, X } from "lucide-react";
 import { t } from "../i18n";
 import { useEscLayer } from "../lib/escLayer";
 import { useFocusTrap } from "../lib/focusTrap";
@@ -365,7 +365,8 @@ function ToastEntry({
         {toast.message ? <div className="toast-message">{toast.message}</div> : null}
         {toast.action ? (
           <button className="toast-action" type="button" onClick={toast.action.onClick}>
-            {toast.action.label}
+            <span>{toast.action.label}</span>
+            <ChevronRight size={12} aria-hidden="true" />
           </button>
         ) : null}
       </div>

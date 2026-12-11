@@ -327,6 +327,17 @@ pub struct AiLocPlan {
     pub has_overlay: bool,
     #[serde(default)]
     pub warnings: Vec<String>,
+    #[serde(default)]
+    pub coverage: Vec<AiLocCoverage>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiLocCoverage {
+    pub source_file: String,
+    pub location: String,
+    pub text: String,
+    pub deployed: bool,
 }
 
 /// AI 汉化：已应用的覆盖层登记（挂在原 Mod 条目上，随原 Mod 生命周期走）。

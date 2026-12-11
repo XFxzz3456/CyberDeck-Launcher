@@ -242,6 +242,14 @@ export function NexusView({
 
   const download = async (file: NexusFile) => {
     if (!selected) return;
+    if (!status?.user?.isPremium) {
+      try {
+        await api.openNexusBrowser(selected.modId, file.fileId);
+      } catch (error) {
+        onError(error, t("nexus.browseFailed"));
+      }
+      return;
+    }
     setDownloadFileId(file.fileId);
     setProgress(null);
     try {
@@ -412,16 +420,6 @@ export function NexusView({
             >
               <ExternalLink size={13} /> {t("nexus.webSearch")}
             </button>
-            <button
-              className="btn btn-ghost btn-sm"
-              onClick={() =>
-                openPage(
-                  `https://www.nexusmods.com/cyberpunk2077/search/?gsearch=${encodeURIComponent(query)}`,
-                )
-              }
-            >
-              <ExternalLink size={12} /> {t("nexus.siteSearch")}
-            </button>
             {/* 内置 Nexus 窗口：登录后点 Mod Manager Download，nxm:// 由主进程接管。 */}
             <button
               className="btn btn-primary btn-sm"
@@ -543,16 +541,16 @@ export function NexusView({
                     </div>
                     <button
                       className="btn btn-primary btn-sm"
-                      disabled={!status?.user?.isPremium || downloadFileId !== null}
+                      disabled={downloadFileId !== null}
                       title={
                         status?.user?.isPremium
                           ? t("nexus.downloadTitle")
-                          : t("nexus.downloadPremiumOnly")
+                          : t("nexus.openFileInApp")
                       }
                       onClick={() => void download(file)}
                     >
                       {downloadFileId === file.fileId ? <Spinner size={13} /> : <Download size={13} />}
-                      {status?.user?.isPremium ? t("nexus.downloadImport") : t("nexus.needsPremium")}
+                      {status?.user?.isPremium ? t("nexus.downloadImport") : t("nexus.openFileInApp")}
                     </button>
                   </div>
                 ))

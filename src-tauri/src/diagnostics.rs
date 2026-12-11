@@ -3,7 +3,7 @@ use crate::game::{framework_statuses, log_paths, validate_game_dir};
 use crate::schema::{
     AppStateData, DiagnosticIssue, DiagnosticsReport, GameInfo, InstallLayout,
 };
-use crate::store::{now_iso, Store};
+use crate::store::{is_within, now_iso, safe_join, Store};
 use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
@@ -50,6 +50,7 @@ pub fn build_report(_store: &Store, state: &AppStateData, game: Option<&GameInfo
     };
 
     let game_root = Path::new(&game.root);
+    issues.extend(launch_environment_issues(state, game_root));
     if let Err(err) = validate_game_dir(game_root) {
         issues.push(DiagnosticIssue {
             id: "game-invalid".to_string(),
@@ -367,6 +368,81 @@ pub fn build_report(_store: &Store, state: &AppStateData, game: Option<&GameInfo
 ///
 /// `archive/pc/mod` 已有 `unmanaged-archives` 检测，这里覆盖另外三个最容易
 /// 在版本回退后引发闪退的目录。返回（未受管文件总数, 最多 6 个示例相对路径）。
+pub fn launch_environment_issues(state: &AppStateData, root: &Path) -> Vec<DiagnosticIssue> {
+    let active_paths: HashSet<_> = state.mods.iter().filter(|entry| entry.enabled)
+        .flat_map(|entry| &entry.deployed_files)
+        .map(|file| file.relative_path.replace('\\', "/").to_ascii_lowercase())
+        .collect();
+    let mut issues = Vec::new();
+    let mut remaining = state.mods.iter().filter(|entry| !entry.enabled)
+        .flat_map(|entry| &entry.deployed_files)
+        .filter(|file| !active_paths.contains(&file.relative_path.replace('\\', "/").to_ascii_lowercase()))
+        .filter(|file| safe_join(root, &file.relative_path)
+            .is_ok_and(|path| path.is_file() && is_within(root, &path)))
+        .map(|file| file.relative_path.clone())
+        .collect::<Vec<_>>();
+    remaining.sort_unstable();
+    remaining.dedup();
+    if !remaining.is_empty() {
+        let sample = remaining.iter().take(4).cloned().collect::<Vec<_>>().join("、");
+        issues.push(DiagnosticIssue {
+            id: "disabled-deployments-present".into(),
+            severity: "warning".into(),
+            title: format!("已禁用模组的 {} 个部署位置仍有文件", remaining.len()),
+            detail: format!("例如 {sample}。这些位置可能被手动安装的文件或 Vortex 占用。请先核对实际部署。"),
+            action: Some("diagnostics".into()),
+        });
+    }
+    if !state.mods.iter().any(|entry| entry.enabled) {
+        let roots = ["archive/pc/mod", "r6/scripts", "bin/x64/plugins/cyber_engine_tweaks/mods", "red4ext/plugins", "mods"];
+        let sample = roots.into_iter().filter_map(|dir| {
+            let path = safe_join(root, dir).ok()?;
+            if !path.is_dir() || !is_within(root, &path) {
+                return None;
+            }
+            walkdir::WalkDir::new(path).max_depth(8).into_iter().filter_map(Result::ok)
+                .find(|entry| {
+                    entry.path().is_file() && entry.path().extension().and_then(|ext| ext.to_str()).is_some_and(|ext| {
+                        ["archive", "reds", "lua", "dll", "asi"].iter().any(|kind| ext.eq_ignore_ascii_case(kind))
+                    })
+                })
+                .and_then(|entry| entry.path().strip_prefix(root).ok().map(|path| path.display().to_string()))
+        }).collect::<Vec<_>>();
+        if !sample.is_empty() {
+            issues.push(DiagnosticIssue {
+                id: "mod-files-without-enabled-mods".into(),
+                severity: "warning".into(),
+                title: "模组库没有启用项，但游戏目录仍有模组文件".into(),
+                detail: format!("例如 {}。如果想用原版环境启动，请先在 Vortex 撤销部署或核对手动安装的文件。", sample.join("、")),
+                action: Some("diagnostics".into()),
+            });
+        }
+    }
+    if let Ok(path) = safe_join(root, "engine/config/base/scripts.ini") {
+        if is_within(root, &path)
+            && fs::metadata(&path).is_ok_and(|metadata| metadata.len() <= 256 * 1024)
+            && fs::read_to_string(path).is_ok_and(|raw| script_compilation_enabled(&raw))
+        {
+            issues.push(DiagnosticIssue {
+                id: "script-compilation-enabled".into(),
+                severity: "warning".into(),
+                title: "游戏引擎的脚本编译已开启".into(),
+                detail: "engine/config/base/scripts.ini 中的 EnableCompilation 为 true。如果已移除依赖这个配置的模组，请先核对该设置是否仍需要。".into(),
+                action: None,
+            });
+        }
+    }
+    issues
+}
+
+fn script_compilation_enabled(raw: &str) -> bool {
+    raw.trim_start_matches('\u{feff}').lines().filter_map(|line| {
+        let (key, value) = line.split([';', '#']).next()?.split_once('=')?;
+        key.trim().eq_ignore_ascii_case("EnableCompilation")
+            .then(|| value.trim().trim_matches(['"', '\'']).eq_ignore_ascii_case("true"))
+    }).last().unwrap_or(false)
+}
+
 fn orphan_framework_files(game_root: &Path, managed: &HashSet<String>) -> (usize, Vec<String>) {
     const SCAN_DIRS: [&str; 3] = ["red4ext", "bin/x64/plugins", "r6/scripts"];
     let mut total = 0usize;
@@ -426,6 +502,13 @@ fn has_write_access(root: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compilation_detection_ignores_comments_and_uses_last_value() {
+        assert!(script_compilation_enabled("\u{feff}[Scripts]\nEnableCompilation = \"true\" ; mod"));
+        assert!(!script_compilation_enabled("; EnableCompilation=true\nEnableCompilation=false"));
+        assert!(!script_compilation_enabled("EnableCompilation=true\nEnableCompilation=false"));
+    }
     use std::sync::atomic::{AtomicU64, Ordering};
 
     static SEQ: AtomicU64 = AtomicU64::new(0);

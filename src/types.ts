@@ -180,6 +180,7 @@ export interface AiLocPlan {
   packingReady: boolean;
   hasOverlay: boolean;
   warnings: string[];
+  coverage?: { sourceFile: string; location: string; text: string; deployed: boolean }[];
 }
 
 /** AI 汉化执行报告。 */
@@ -1282,7 +1283,7 @@ export interface EnvSnapshot {
   mods: EnvSnapshotMod[];
 }
 
-export type SaveRiskKind = "timelineDiff" | "dependencyGap" | "frameworkGap";
+export type SaveRiskKind = "timelineDiff" | "dependencyGap" | "frameworkGap" | "newerGameVersion";
 export type SaveRiskSeverity = "info" | "warning" | "critical";
 
 export interface SaveRisk {
@@ -1299,6 +1300,7 @@ export interface SaveGameEntry {
   sizeBytes: number;
   screenshot: string | null;
   risks: SaveRisk[];
+  buildPatch?: string | null;
 }
 
 export interface SaveScanReport {

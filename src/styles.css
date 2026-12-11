@@ -5358,6 +5358,40 @@ pre {
   word-break: break-word;
 }
 
+.toast-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 24px;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 10px;
+  line-height: 1.4;
+  text-align: start;
+  cursor: pointer;
+}
+
+.toast-action:hover,
+.toast-action:focus-visible {
+  color: var(--text);
+}
+
+.toast-action:hover span,
+.toast-action:focus-visible span {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.toast-action:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 2px;
+}
+
 .toast-close {
   border: 0;
   background: transparent;
@@ -17395,6 +17429,14 @@ body::before {
   color: var(--muted-2);
 }
 
+.launch-environment-detail {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: start;
+  max-height: 45vh;
+  overflow: auto;
+}
+
 .save-meta {
   display: flex;
   align-items: center;
@@ -17712,6 +17754,16 @@ body::before {
   cursor: pointer;
   font-size: 12px;
   color: var(--accent-text);
+}
+
+.coverage-details .ai-tools-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.coverage-details input {
+  width: 100%;
+  margin-block: 6px;
 }
 
 .ai-tools-code {

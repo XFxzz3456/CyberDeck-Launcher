@@ -54,17 +54,29 @@ pub fn is_internal_scheme(url: &tauri::Url) -> bool {
 }
 
 /// 打开（或聚焦）内置 Nexus 窗口。
-pub fn open(app: &AppHandle, data_dir: &Path) -> AppResult<()> {
+pub fn open(app: &AppHandle, data_dir: &Path, mod_id: Option<u64>, file_id: Option<u64>) -> AppResult<()> {
+    let mut home = NEXUS_HOME
+        .parse::<tauri::Url>()
+        .map_err(|err| CommandError::new("NEXUS_URL_INVALID", format!("默认地址无效：{err}")))?;
+    if let Some(mod_id) = mod_id {
+        home.set_path(&format!("/cyberpunk2077/mods/{mod_id}"));
+        let mut query = home.query_pairs_mut();
+        query.append_pair("tab", "files");
+        if let Some(file_id) = file_id {
+            query.append_pair("file_id", &file_id.to_string());
+        }
+    }
     if let Some(existing) = app.get_webview_window(WINDOW_LABEL) {
+        if mod_id.is_some() {
+            existing.navigate(home).map_err(|err| {
+                CommandError::new("NEXUS_WINDOW_FAILED", format!("无法打开模组文件页面：{err}"))
+            })?;
+        }
         let _ = existing.unminimize();
         let _ = existing.show();
         let _ = existing.set_focus();
         return Ok(());
     }
-
-    let home = NEXUS_HOME
-        .parse::<tauri::Url>()
-        .map_err(|err| CommandError::new("NEXUS_URL_INVALID", format!("默认地址无效：{err}")))?;
 
     // 与主窗口同一份 WebView2 用户数据目录：Cookie / 登录态共享。
     let profile = data_dir.join("EBWebView");

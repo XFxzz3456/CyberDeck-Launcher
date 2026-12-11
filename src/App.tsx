@@ -363,6 +363,7 @@ function AppShell() {
   const [diagnostics, setDiagnostics] = useState<DiagnosticsReport | null>(null);
   const [diagLoading, setDiagLoading] = useState(false);
   const [launching, setLaunching] = useState(false);
+  const launchInProgress = useRef(false);
   const [appData, setAppData] = useState("");
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   /**
@@ -2833,7 +2834,7 @@ function AppShell() {
     [handleSettings, snapshot?.state.settings],
   );
 
-  const handleLaunch = useCallback(async () => {
+  const handleLaunch = useCallback(async (acknowledgeEnvironment = false) => {
     if (!snapshot?.game) {
       toast("warn", t("toast.game.notLinkedTitle"), t("toast.game.notLinkedDetail"), "system", {
         sticky: true,
@@ -2841,10 +2842,11 @@ function AppShell() {
       handleNavigate("settings", "game");
       return;
     }
-    if (launching) return;
+    if (launchInProgress.current) return;
+    launchInProgress.current = true;
     setLaunching(true);
     try {
-      const result = await api.launchGame();
+      const result = await api.launchGame(acknowledgeEnvironment);
       await refresh();
       if (result.fallbackFrom) {
         // 直启失败但已自动回退：用 warn 而不是 error，玩家确实已经在进游戏了。
@@ -2855,11 +2857,23 @@ function AppShell() {
         toast("ok", t("toast.game.launchRequested"), result.detail);
       }
     } catch (error) {
-      showError(error, t("err.launch"));
+      const failure = normalizeError(error);
+      if (failure.code === "LAUNCH_ENVIRONMENT_WARNING" && !acknowledgeEnvironment) {
+        setConfirm({
+          title: t("toast.game.environmentTitle"),
+          detail: <div className="launch-environment-detail">{failure.message}</div>,
+          confirmLabel: t("toast.game.launchAnyway"),
+          danger: false,
+          action: async () => { await handleLaunch(true); },
+        });
+      } else {
+        showError(error, t("err.launch"));
+      }
     } finally {
+      launchInProgress.current = false;
       setLaunching(false);
     }
-  }, [handleNavigate, launching, refresh, showError, snapshot?.game, toast]);
+  }, [handleNavigate, refresh, showError, snapshot?.game, toast]);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -3894,6 +3908,7 @@ function AppShell() {
         open={aiLocMod !== null}
         mod={aiLocMod}
         mode="loc"
+        aiReady={aiReady}
         onClose={() => setAiLocMod(null)}
         onDone={() => {
           void refresh();

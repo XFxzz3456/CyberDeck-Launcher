@@ -337,6 +337,24 @@ pub fn file_version(path: &Path) -> Option<String> {
     Some(format!("{}.{}.{}.{}", file.0, file.1, file.2, file.3))
 }
 
+/// The save metadata includes the hotfix digit, which the UI's game version can omit.
+#[cfg(windows)]
+pub fn save_compatibility_version(root: &Path) -> Option<String> {
+    let (_, (major, minor, patch, _)) = fixed_versions(&detected_exe(root))?;
+    (major == 2).then(|| {
+        if patch == 0 {
+            format!("{major}.{minor}")
+        } else {
+            format!("{major}.{minor}.{patch}")
+        }
+    })
+}
+
+#[cfg(not(windows))]
+pub fn save_compatibility_version(_root: &Path) -> Option<String> {
+    None
+}
+
 pub fn read_game_language(root: &Path) -> Option<String> {
     let candidates = [
         root.join("r6").join("config").join("settings").join("UserSettings.json"),

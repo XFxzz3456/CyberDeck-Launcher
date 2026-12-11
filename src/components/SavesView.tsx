@@ -565,6 +565,7 @@ function SaveCard({ save }: { save: SaveGameEntry }) {
           <Clock size={11} /> {playedLabel(save.lastPlayed)}
         </span>
         <span>{formatBytes(save.sizeBytes)}</span>
+        {save.buildPatch ? <span>{t("saves.buildPatch", { version: save.buildPatch })}</span> : null}
       </div>
       <RiskList risks={save.risks} scope="card" />
     </div>

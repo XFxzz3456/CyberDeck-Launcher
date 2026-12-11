@@ -2526,6 +2526,10 @@ export const mockApi = {
       glossaryHits: 1,
       packingReady: true,
       hasOverlay: mod.aiLoc !== null,
+      coverage: [
+        { sourceFile: "r6/scripts/example.reds", location: "12", text: "设备设置", deployed: true },
+        { sourceFile: "r6/scripts/example.reds", location: "19", text: "Enable Advanced Mode", deployed: true },
+      ],
       warnings: [],
     };
   },

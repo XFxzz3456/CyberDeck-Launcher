@@ -494,11 +494,11 @@ export function ModDetailDrawer({
               type="button"
               className={`btn btn-sm ${mod.aiLoc ? "btn-ghost" : "btn-primary"}`}
               onClick={onAiTranslate}
-              disabled={!aiReady || !onAiTranslate}
-              title={aiReady ? t("modDetail.aiLocActionTitle") : t("modDetail.aiLocNoKey")}
+              disabled={!onAiTranslate}
+              title={t("aiTools.coverageButton")}
             >
               <Languages size={12} />
-              {mod.aiLoc ? t("modDetail.aiLocAgain") : t("modDetail.aiLocAction")}
+              {t("aiTools.coverageButton")}
             </button>
           </div>
 

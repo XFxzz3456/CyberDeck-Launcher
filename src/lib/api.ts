@@ -994,12 +994,14 @@ export const api = {
   },
 
   /** 打开内置 Nexus 浏览窗口（独立 WebView；窗口内 nxm:// 由主进程接管）。 */
-  async openNexusBrowser(): Promise<void> {
+  async openNexusBrowser(modId?: number, fileId?: number): Promise<void> {
     if (!isTauri) {
-      window.open("https://www.nexusmods.com/cyberpunk2077", "_blank", "noopener,noreferrer");
+      const home = "https://www.nexusmods.com/cyberpunk2077";
+      const url = modId ? home + "/mods/" + modId + "?tab=files" + (fileId ? "&file_id=" + fileId : "") : home;
+      window.open(url, "_blank", "noopener,noreferrer");
       return;
     }
-    return call<void>("open_nexus_browser");
+    return call<void>("open_nexus_browser", { modId, fileId });
   },
 
   async getModSettings(): Promise<ModSettingsView> {
@@ -1141,9 +1143,9 @@ export const api = {
     return call<NxmLink[]>("nxm_intake_file", { path });
   },
 
-  async launchGame(): Promise<LaunchResult> {
+  async launchGame(acknowledgeEnvironment = false): Promise<LaunchResult> {
     if (!isTauri) return mockApi.launchGame();
-    return call<LaunchResult>("launch_game");
+    return call<LaunchResult>("launch_game", { acknowledgeEnvironment });
   },
 
   async openPath(path: string): Promise<void> {

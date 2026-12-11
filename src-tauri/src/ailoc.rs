@@ -460,7 +460,11 @@ pub fn plan(store: &Store, mod_id: &str) -> AppResult<AiLocPlan> {
         }
     }
 
-    let settings = store.snapshot_data().settings.clone();
+    let data = store.snapshot_data();
+    let coverage = crate::ailoc_full::scan_menu_coverage(
+        &entry, &staging, data.game_dir.as_deref().map(Path::new),
+    );
+    let settings = data.settings;
     let packing_ready = crate::wolvenkit::resolve_cli_path(&settings).is_ok();
     let mut warnings = Vec::new();
     if !packing_ready {
@@ -498,6 +502,7 @@ pub fn plan(store: &Store, mod_id: &str) -> AppResult<AiLocPlan> {
         packing_ready,
         has_overlay: entry.ai_loc.is_some(),
         warnings,
+        coverage,
     })
 }
 

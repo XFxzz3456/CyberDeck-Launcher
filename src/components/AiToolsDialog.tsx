@@ -19,12 +19,14 @@ export function AiToolsDialog({
   mode,
   onClose,
   onDone,
+  aiReady = true,
 }: {
   open: boolean;
   mod: ModEntry | null;
   mode: "loc" | "fix";
   onClose: () => void;
   onDone: () => void;
+  aiReady?: boolean;
 }) {
   const [plan, setPlan] = useState<AiLocPlan | null>(null);
   const [proposal, setProposal] = useState<AiFixProposal | null>(null);
@@ -36,6 +38,7 @@ export function AiToolsDialog({
   const [ackAi, setAckAi] = useState(false);
   const [ackPolicy, setAckPolicy] = useState(false);
   const [ackFix, setAckFix] = useState(false);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     if (!open || !mod) return;
@@ -47,6 +50,8 @@ export function AiToolsDialog({
     setAckAi(false);
     setAckPolicy(false);
     setAckFix(false);
+    setQuery("");
+    setLoading(false);
     if (mode !== "loc") return;
     let alive = true;
     setLoading(true);
@@ -78,6 +83,7 @@ export function AiToolsDialog({
       const value = await api.aiLocApply(mod.id, ackAi, ackPolicy);
       setReport(value);
       onDone();
+      setPlan(await api.aiLocPlan(mod.id));
     } catch (err) {
       setError(normalizeError(err).message);
     } finally {
@@ -134,14 +140,25 @@ export function AiToolsDialog({
 
   const canSubmitLoc =
     !!plan &&
+    aiReady &&
     !busy &&
     ackAi &&
     plan.policy !== "denied" &&
-    plan.entries.length > 0 &&
+    (plan.entries.length > 0 || plan.blocked.some(({ reason }) =>
+      reason === "SCRIPT_TEXT" || reason === "RESOURCE_TEXT")) &&
     !plan.hasOverlay &&
     (plan.policy !== "uncertain" || ackPolicy);
 
   const canApplyFix = !!proposal && proposal.structureOk && ackFix && !busy;
+  const coverage = plan?.coverage ?? [];
+  const coverageStatus = (text: string) => {
+    if (/^[\w-]*(?:LocKey#|ModName$|Settings-Title$)/.test(text)) return t("aiTools.coverageStatus.key");
+    if (/[\u3400-\u9fff]/u.test(text)) return t("aiTools.coverageStatus.chinese");
+    if (/[a-z]/i.test(text)) return t("aiTools.coverageStatus.latin");
+    return t("aiTools.coverageStatus.other");
+  };
+  const search = query.trim().toLowerCase();
+  const matches = (file: string, content: string) => !search || (file + " " + content).toLowerCase().includes(search);
 
   return (
     <Modal
@@ -252,31 +269,46 @@ export function AiToolsDialog({
               <p className="ai-tools-warn">{t("aiTools.packingMissing")}</p>
             ) : null}
             {plan.hasOverlay ? <p className="ai-tools-warn">{t("aiTools.overlayExists")}</p> : null}
+            <details className="ai-tools-details coverage-details" open>
+              <summary>{t("aiTools.coverageTitle", { count: coverage.length })}</summary>
+              <p className="ai-tools-muted">{t("aiTools.coverageScope")}</p>
+              <input className="input" value={query} onChange={(event) => setQuery(event.target.value)}
+                placeholder={t("aiTools.coverageSearch")} aria-label={t("aiTools.coverageSearch")} />
+              <ul className="ai-tools-list">
+                {coverage.filter((row) => matches(row.sourceFile, row.text)).map((row, index) => (
+                  <li key={index}>
+                    <span className="ai-tools-text">
+                      <strong>{coverageStatus(row.text)} · {row.deployed ? t("aiTools.coverageGame") : t("aiTools.coverageStaging")}</strong>
+                      <br />{row.text}<br /><small>{row.sourceFile}:{row.location}</small>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {!coverage.some((row) => matches(row.sourceFile, row.text)) ? <p className="ai-tools-muted">{t("aiTools.coverageEmpty")}</p> : null}
+            </details>
             {plan.entries.length === 0 ? (
               <p className="ai-tools-muted">{t("aiTools.emptyEntries")}</p>
             ) : (
-              <ul className="ai-tools-list">
-                {plan.entries.slice(0, 5).map((entry) => (
+              <details className="ai-tools-details coverage-details">
+                <summary>{t("aiTools.statEntries", { count: plan.entries.length })}</summary>
+                <ul className="ai-tools-list">
+                {plan.entries.filter((entry) => matches(entry.sourceFile, entry.sourceText + " " + entry.secondaryKey)).map((entry) => (
                   <li key={`${entry.sourceFile}:${entry.secondaryKey}`}>
                     <span className="ai-tools-key">{entry.secondaryKey}</span>
-                    <span className="ai-tools-text">{entry.sourceText}</span>
+                    <span className="ai-tools-text">{entry.sourceText}<br /><small>{entry.sourceFile}</small></span>
                   </li>
                 ))}
-                {plan.entries.length > 5 ? (
-                  <li className="ai-tools-muted">
-                    {t("aiTools.entriesMore", { count: plan.entries.length - 5 })}
-                  </li>
-                ) : null}
-              </ul>
+                </ul>
+              </details>
             )}
             {plan.blocked.length > 0 ? (
-              <details className="ai-tools-details">
+              <details className="ai-tools-details coverage-details">
                 <summary>{t("aiTools.blockedTitle")}</summary>
                 <ul className="ai-tools-list">
-                  {plan.blocked.slice(0, 8).map((item, index) => (
+                  {plan.blocked.filter((item) => matches(item.sourceFile, item.reason + " " + item.sample)).map((item, index) => (
                     <li key={`${item.sourceFile}-${index}`}>
                       <span className="ai-tools-key">{item.reason}</span>
-                      <span className="ai-tools-text">{item.sample}</span>
+                      <span className="ai-tools-text">{item.sample}<br /><small>{item.sourceFile}</small></span>
                     </li>
                   ))}
                 </ul>
