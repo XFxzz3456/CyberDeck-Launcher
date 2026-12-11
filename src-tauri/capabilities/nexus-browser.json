@@ -1,9 +1,9 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "nexus-browser",
-  "description": "内置 Nexus 浏览窗口。同一窗口内的外壳与网页 WebView 共享此权限；自定义命令内部已做 URL 白名单校验，网页侧拿不到任何本地文件/进程能力。",
-  "windows": [
-    "nexus-browser"
+  "description": "只授权外壳 WebView（nexus-shell）调用 IPC：标签管理、主题同步、事件监听。网页 WebView（nexus-tab-N）不在列表内，零 IPC 权限——即使加载的第三方页面被攻破也调不到任何命令。",
+  "webviews": [
+    "nexus-shell"
   ],
   "permissions": [
     "core:default"

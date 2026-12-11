@@ -13,13 +13,15 @@
 //!   实例必须用不同目录，共用会触发 `0x80070490`。
 //! - 不关 WebView2 沙箱：这里加载第三方 CDN 与广告，`--no-sandbox` 没有收益只有风险。
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{
-    webview::WebviewBuilder, AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, Window,
-    WindowBuilder,
+    webview::WebviewBuilder, AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl,
+    Window, WindowBuilder,
 };
 
 use crate::schema::{AppResult, CommandError};
@@ -36,6 +38,39 @@ pub const SHELL_HEIGHT: f64 = 92.0;
 pub const NEXUS_HOME: &str = "https://www.nexusmods.com/cyberpunk2077";
 
 static TAB_SEQ: AtomicUsize = AtomicUsize::new(0);
+
+/// 每个标签的当前标题 / 地址。网页 WebView 没有 title getter，只能靠
+/// on_document_title_changed 回调记录；导航时也在这里更新地址。
+static TAB_META: OnceLock<Mutex<HashMap<String, (String, String)>>> = OnceLock::new();
+
+fn tab_meta() -> &'static Mutex<HashMap<String, (String, String)>> {
+    TAB_META.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// 外壳监听此事件实时刷新标签标题。
+pub const TAB_CHANGED_EVENT: &str = "nexus-browser-tabs-changed";
+
+/// 外壳监听此事件拉取最新主题快照（主窗口切换皮肤/明暗/强调色时触发）。
+pub const THEME_CHANGED_EVENT: &str = "nexus-browser-theme-changed";
+
+/// 主窗口推过来的外观快照。外壳与主窗口是两份独立 WebView2 用户数据目录，
+/// localStorage 不共享，只能由主进程转发计算后的 CSS 变量，保证两套界面同皮肤。
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShellTheme {
+    /// 计算后的 CSS 变量（--bg / --accent-rgb / --btn-cut 等），键含前导 `--`。
+    pub vars: HashMap<String, String>,
+    /// 视觉风格 id（ncpd / arasaka2077 / modern）。
+    pub style: String,
+    /// 折算后的明暗（light / dark）。
+    pub mode: String,
+}
+
+static SHELL_THEME: OnceLock<Mutex<ShellTheme>> = OnceLock::new();
+
+fn shell_theme() -> &'static Mutex<ShellTheme> {
+    SHELL_THEME.get_or_init(|| Mutex::new(ShellTheme::default()))
+}
 
 /// 一条标签的对外描述（给外壳页面渲染）。
 #[derive(Debug, Clone, Serialize)]
@@ -160,12 +195,37 @@ fn add_tab(app: &AppHandle, data_dir: &Path, url: tauri::Url) -> AppResult<Strin
         .inner_size()
         .map_err(|err| CommandError::new("NEXUS_WINDOW_FAILED", err.to_string()))?;
     let profile = nexus_profile_dir(data_dir).join(&label);
-    let handle = app.clone();
+    let nav_handle = app.clone();
+    let title_handle = app.clone();
+    let meta_label = label.clone();
+    let title_label = label.clone();
+    {
+        let mut meta = tab_meta().lock().unwrap_or_else(|e| e.into_inner());
+        meta.insert(label.clone(), ("Nexus".to_string(), url.to_string()));
+    }
 
     let _ = window.add_child(
         WebviewBuilder::new(&label, WebviewUrl::External(url))
             .data_directory(profile)
-            .on_navigation(navigation_handler(handle)),
+            .on_navigation(move |url| {
+                if is_allowed_host(url) || is_internal_scheme(url) {
+                    let mut meta = tab_meta().lock().unwrap_or_else(|e| e.into_inner());
+                    if let Some(entry) = meta.get_mut(&meta_label) {
+                        entry.1 = url.to_string();
+                    }
+                    drop(meta);
+                    let _ = nav_handle.emit(TAB_CHANGED_EVENT, ());
+                }
+                navigation_handler(nav_handle.clone())(url)
+            })
+            .on_document_title_changed(move |_webview, title| {
+                let mut meta = tab_meta().lock().unwrap_or_else(|e| e.into_inner());
+                if let Some(entry) = meta.get_mut(&title_label) {
+                    entry.0 = title;
+                }
+                drop(meta);
+                let _ = title_handle.emit(TAB_CHANGED_EVENT, ());
+            }),
         LogicalPosition::new(0.0, SHELL_HEIGHT),
         LogicalSize::new(size.width as f64, (size.height as f64 - SHELL_HEIGHT).max(200.0)),
     );
@@ -221,11 +281,16 @@ pub fn list_tabs(app: &AppHandle) -> AppResult<Vec<BrowserTab>> {
         .ok_or_else(|| CommandError::new("NEXUS_WINDOW_MISSING", "浏览窗口不存在".to_string()))?;
     let labels = tab_labels(&window);
     let active = labels.last().cloned().unwrap_or_default();
+    let meta = tab_meta().lock().unwrap_or_else(|e| e.into_inner());
     let mut out = Vec::with_capacity(labels.len());
     for label in labels {
+        let (title, url) = meta
+            .get(&label)
+            .cloned()
+            .unwrap_or_else(|| ("Nexus".to_string(), NEXUS_HOME.to_string()));
         out.push(BrowserTab {
-            title: "Nexus".to_string(),
-            url: "https://www.nexusmods.com".to_string(),
+            title,
+            url,
             label: label.clone(),
             active: label == active,
         });
@@ -250,7 +315,10 @@ pub fn close_tab(app: &AppHandle, label: &str) -> AppResult<()> {
         .ok_or_else(|| CommandError::new("NEXUS_TAB_MISSING", "标签不存在".to_string()))?;
     webview
         .close()
-        .map_err(|err| CommandError::new("NEXUS_TAB_FAILED", err.to_string()))
+        .map_err(|err| CommandError::new("NEXUS_TAB_FAILED", err.to_string()))?;
+    let mut meta = tab_meta().lock().unwrap_or_else(|e| e.into_inner());
+    meta.remove(label);
+    Ok(())
 }
 
 /// 外壳命令：切换活动标签（其余隐藏）。
@@ -275,6 +343,9 @@ pub fn activate_tab(app: &AppHandle, label: &str) -> AppResult<()> {
     if !found {
         return Err(CommandError::new("NEXUS_TAB_MISSING", "标签不存在".to_string()));
     }
+    // hide/show 切换后 WebView2 的合成层尺寸可能停留在旧值；重新设一遍
+    // 位置/尺寸强制重绘，避免切标签后出现空白或错位的画面。
+    let _ = relayout(app);
     Ok(())
 }
 
@@ -338,6 +409,53 @@ pub fn relayout(app: &AppHandle) -> AppResult<()> {
         }
     }
     Ok(())
+}
+
+/// 主题变量白名单：只接受外壳实际用到的 token，防止前端被攻破后注入任意 CSS。
+const THEME_VAR_ALLOWLIST: &[&str] = &[
+    "--bg", "--bg-rgb", "--bg-2", "--panel", "--panel-2", "--panel-3",
+    "--line", "--line-soft", "--line-hot", "--text", "--text-2", "--muted", "--muted-2",
+    "--accent", "--accent-rgb", "--accent-soft", "--accent-hover", "--accent-ink",
+    "--accent-ink-rgb", "--accent-text", "--accent-text-rgb", "--accent-text-hover",
+    "--cyan", "--red", "--green", "--orange", "--ok", "--warn", "--danger",
+    "--font", "--display", "--mono", "--shadow", "--ui-scale",
+    "--btn-cut", "--cut-panel", "--cut-card", "--cut-tile",
+    "--nav-mark-width", "--nav-mark-glow", "--panel-rule-width", "--panel-rule-opacity",
+    "--scanline-opacity", "--grid-opacity", "--corner-opacity",
+];
+
+/// 主窗口推送外观快照。
+pub fn publish_theme(app: &AppHandle, theme: ShellTheme) -> AppResult<()> {
+    let mut safe = ShellTheme {
+        vars: theme
+            .vars
+            .into_iter()
+            .filter(|(k, _)| THEME_VAR_ALLOWLIST.contains(&k.as_str()))
+            .filter(|(_, v)| v.chars().count() <= 200)
+            .collect(),
+        style: theme.style.chars().take(32).collect(),
+        mode: theme.mode.chars().take(16).collect(),
+    };
+    if safe.style != "ncpd" && safe.style != "arasaka2077" && safe.style != "modern" {
+        safe.style = "ncpd".to_string();
+    }
+    if safe.mode != "light" && safe.mode != "dark" {
+        safe.mode = "dark".to_string();
+    }
+    {
+        let mut slot = shell_theme().lock().unwrap_or_else(|e| e.into_inner());
+        *slot = safe;
+    }
+    let _ = app.emit_to(SHELL_LABEL, THEME_CHANGED_EVENT, ());
+    Ok(())
+}
+
+/// 外壳读取当前外观快照。
+pub fn current_theme() -> ShellTheme {
+    shell_theme()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
 }
 
 #[cfg(test)]
@@ -416,5 +534,14 @@ mod tests {
         assert!(safe_initial_url("https://www.nexusmods.com/cyberpunk2077").is_ok());
         assert!(safe_initial_url("https://evil.com/").is_err());
         assert!(safe_initial_url("file:///C:/Windows/System32/calc.exe").is_err());
+    }
+
+    /// 主题快照只接受白名单变量，防止被攻破的前端往外壳注任意 CSS。
+    #[test]
+    fn theme_var_allowlist_covers_shell_tokens_only() {
+        assert!(THEME_VAR_ALLOWLIST.contains(&"--accent-rgb"));
+        assert!(THEME_VAR_ALLOWLIST.contains(&"--btn-cut"));
+        assert!(!THEME_VAR_ALLOWLIST.contains(&"--custom-injected"));
+        assert_eq!(THEME_VAR_ALLOWLIST.len(), 45);
     }
 }

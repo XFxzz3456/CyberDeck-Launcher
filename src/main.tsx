@@ -12,6 +12,7 @@ import "@fontsource/rajdhani/latin-700.css";
 import App from "./App";
 import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import "./styles/index.css";
+import { installShellThemeBridge } from "./lib/shellTheme";
 
 /**
  * 全局异步错误兜底。
@@ -32,6 +33,8 @@ function installGlobalErrorHooks() {
   });
 }
 installGlobalErrorHooks();
+// 把当前主题变量同步给内置浏览器外壳（独立 WebView2 目录，localStorage 不共享）。
+installShellThemeBridge();
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

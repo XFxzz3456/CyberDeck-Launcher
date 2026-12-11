@@ -5,37 +5,93 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Nexus Shell</title>
 <style>
-  :root { color-scheme: dark; }
+  /* 全部颜色/字体/切角走启动器主题变量，由主进程从主窗口快照注入。
+     尚未收到快照时回落到 NCPD 默认值，避免首帧白屏。 */
+  :root {
+    color-scheme: dark;
+    --bg: #07090c; --bg-2: #0a0d12; --panel: #0d1117; --panel-2: #10161e; --panel-3: #141b24;
+    --line: #222b37; --line-soft: #1a212b; --line-hot: #3a4655;
+    --text: #e9eef5; --text-2: #b8c1cd; --muted: #93a0af; --muted-2: #717e8d;
+    --accent: #fcee0a; --accent-rgb: 252, 238, 10; --accent-ink: #08090b;
+    --font: "Inter", "Microsoft YaHei UI", sans-serif;
+    --display: "Rajdhani", "Bahnschrift", sans-serif;
+    --mono: "JetBrains Mono", Consolas, monospace;
+    --btn-cut: 7px; --ui-scale: 1;
+  }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #111318; color: #e6e8eb; font: 12px/1.4 "Segoe UI", system-ui, sans-serif; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font: calc(12px * var(--ui-scale)) / 1.4 var(--font);
+  }
   #shell { display: flex; flex-direction: column; height: 100%; padding: 4px 8px; gap: 4px; }
+
+  /* 顶栏底纹：赛博主题切角 + 细线，modern 主题 --btn-cut=0 自动变直角。 */
   .row { display: flex; align-items: center; gap: 6px; min-height: 30px; }
+
   .tabs { flex: 1; display: flex; gap: 4px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
-  .tab { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 5px; background: #1c1f26; border: 1px solid #2a2e38; cursor: pointer; white-space: nowrap; max-width: 180px; }
-  .tab.active { background: #2a2f3a; border-color: #d8a628; }
+  .tab {
+    display: flex; align-items: center; gap: 6px; padding: 4px 9px; cursor: pointer;
+    white-space: nowrap; max-width: 180px; color: var(--text-2);
+    background: var(--panel-2); border: 1px solid var(--line);
+    clip-path: polygon(var(--btn-cut) 0, 100% 0, 100% calc(100% - var(--btn-cut)), calc(100% - var(--btn-cut)) 100%, 0 100%, 0 var(--btn-cut));
+  }
+  .tab:hover { background: var(--panel-3); color: var(--text); }
+  .tab.active {
+    color: var(--accent); background: var(--panel-3);
+    border-color: rgba(var(--accent-rgb), 0.65);
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
   .tab span { overflow: hidden; text-overflow: ellipsis; }
-  .tab .x { color: #9aa0aa; }
-  button { background: #23272f; color: #e6e8eb; border: 1px solid #333945; border-radius: 5px; padding: 4px 10px; cursor: pointer; }
-  button:hover { background: #2d323c; }
+  .tab .x { color: var(--muted); font-family: var(--mono); }
+  .tab .x:hover { color: var(--danger, #ff3b5c); }
+
+  button {
+    font: inherit; color: var(--text-2); cursor: pointer; padding: 4px 10px;
+    background: var(--panel-2); border: 1px solid var(--line);
+    clip-path: polygon(var(--btn-cut) 0, 100% 0, 100% calc(100% - var(--btn-cut)), calc(100% - var(--btn-cut)) 100%, 0 100%, 0 var(--btn-cut));
+  }
+  button:hover:not(:disabled) {
+    color: var(--accent); background: var(--panel-3);
+    border-color: rgba(var(--accent-rgb), 0.5);
+  }
   button:disabled { opacity: .4; cursor: default; }
-  #url { flex: 1; background: #0e1014; color: #d8dbe0; border: 1px solid #2a2e38; border-radius: 5px; padding: 5px 8px; outline: none; }
-  #url:focus { border-color: #d8a628; }
-  #status { color: #8a919c; font-size: 11px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button.icon { min-width: 32px; font-family: var(--mono); }
+  button.primary {
+    color: var(--accent-ink); background: var(--accent); border-color: var(--accent);
+    font-family: var(--display); font-weight: 600;
+  }
+  button.primary:hover { color: var(--accent-ink); background: var(--accent-hover); }
+
+  #url {
+    flex: 1; min-width: 0; font: inherit; padding: 5px 9px; outline: none;
+    color: var(--text); background: var(--bg-2); border: 1px solid var(--line);
+  }
+  #url::placeholder { color: var(--muted-2); }
+  #url:focus { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.25); }
+
+  #status { color: var(--muted); font-size: calc(11px * var(--ui-scale)); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* 轻量扫描线：跟随主题 --scanline-opacity，mono/light 主题为 0 自动隐藏。 */
+  #shell::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(var(--accent-rgb), 0.15) 3px 4px);
+    opacity: var(--scanline-opacity, 0);
+  }
 </style>
 </head>
 <body>
 <div id="shell">
   <div class="row">
     <div class="tabs" id="tabs"></div>
-    <button id="newtab" title="New tab">+</button>
+    <button id="newtab" class="icon" title="New tab">+</button>
   </div>
   <div class="row">
-    <button id="back" title="Back">&#8592;</button>
-    <button id="forward" title="Forward">&#8594;</button>
-    <button id="reload" title="Reload">&#8635;</button>
-    <button id="home" title="Home">&#8962;</button>
+    <button id="back" class="icon" title="Back">&#8592;</button>
+    <button id="forward" class="icon" title="Forward">&#8594;</button>
+    <button id="reload" class="icon" title="Reload">&#8635;</button>
+    <button id="home" class="icon" title="Home">&#8962;</button>
     <input id="url" type="text" spellcheck="false" placeholder="https://www.nexusmods.com/cyberpunk2077" />
-    <button id="go" title="Go">Go</button>
+    <button id="go" class="primary" title="Go">Go</button>
     <span id="status"></span>
   </div>
 </div>
@@ -51,6 +107,21 @@ async function call(cmd, args = {}) {
   if (!invoke) { status("Tauri IPC unavailable"); return null; }
   try { return await invoke(cmd, args); }
   catch (e) { status(String(e?.message || e)); return null; }
+}
+
+/* ── 皮肤：拉取主窗口快照，套用计算后的 CSS 变量 ── */
+async function applyTheme() {
+  const theme = await call("nexus_browser_theme");
+  if (!theme) return;
+  const root = document.documentElement;
+  for (const [key, value] of Object.entries(theme.vars || {})) {
+    if (key.startsWith("--")) root.style.setProperty(key, value);
+  }
+  if (theme.style) root.dataset.style = theme.style;
+  if (theme.mode) {
+    root.dataset.mode = theme.mode;
+    root.style.colorScheme = theme.mode;
+  }
 }
 
 function render() {
@@ -114,6 +185,11 @@ $("home").addEventListener("click", async () => {
 });
 
 window.addEventListener("resize", () => call("nexus_browser_relayout"));
+if (window.__TAURI_INTERNALS__?.listen) {
+  window.__TAURI_INTERNALS__.listen("nexus-browser-theme-changed", applyTheme);
+  window.__TAURI_INTERNALS__.listen("nexus-browser-tabs-changed", refresh);
+}
+applyTheme();
 refresh();
 </script>
 </body>

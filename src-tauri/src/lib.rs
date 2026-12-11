@@ -4064,6 +4064,18 @@ fn nexus_browser_relayout(app: AppHandle) -> AppResult<()> {
     nexus_browser::relayout(&app)
 }
 
+/// 主窗口把当前外观快照推给内置浏览器外壳。
+#[tauri::command]
+fn nexus_browser_publish_theme(app: AppHandle, theme: nexus_browser::ShellTheme) -> AppResult<()> {
+    nexus_browser::publish_theme(&app, theme)
+}
+
+/// 外壳读取当前外观快照。
+#[tauri::command]
+fn nexus_browser_theme() -> nexus_browser::ShellTheme {
+    nexus_browser::current_theme()
+}
+
 #[tauri::command]
 fn open_url(store: State<'_, Store>, url: String) -> AppResult<()> {
     let trimmed = url.trim();
@@ -5323,6 +5335,8 @@ pub fn run() {
             nexus_browser_navigate,
             nexus_browser_history,
             nexus_browser_relayout,
+            nexus_browser_publish_theme,
+            nexus_browser_theme,
             get_mod_settings,
             save_mod_setting,
             restore_mod_settings,
