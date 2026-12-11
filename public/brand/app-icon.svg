@@ -27,9 +27,9 @@
     </radialGradient>
   </defs>
 
-  <path d="M150 0 H874 L1024 150 V874 L874 1024 H150 L0 874 V150 Z" fill="url(#tileA)"/>
-  <path
-    d="M156 8 H868 L1016 156 V868 L868 1016 H156 L8 868 V156 Z"
+  <rect width="1024" height="1024" rx="220" fill="url(#tileA)"/>
+  <rect
+    x="8" y="8" width="1008" height="1008" rx="212"
     fill="none"
     stroke="#ffffff"
     stroke-opacity="0.055"

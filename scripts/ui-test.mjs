@@ -70,12 +70,15 @@ await page.screenshot({ path: path.join(shots, "library-040.png") });
 // Toggle the first visible card.
 const firstCard = page.locator(".mod-card").first();
 const firstName = await firstCard.locator("h3").innerText();
+const wasEnabled = await firstCard.evaluate((card) => card.classList.contains("is-enabled"));
 await firstCard.hover();
 await page.waitForTimeout(180);
 await firstCard.locator(".toggle").click();
-await page.waitForTimeout(700);
-console.log("toggled:", firstName, "toast:", await page.locator(".toast").first().innerText());
-await firstCard.screenshot({ path: path.join(shots, "card-toggled.png") });
+const toggledCard = page.locator(".mod-card").filter({ has: page.getByRole("heading", { name: firstName, exact: true }) });
+const changedState = wasEnabled ? "is-disabled" : "is-enabled";
+await page.locator(".mod-card." + changedState).filter({ has: page.getByRole("heading", { name: firstName, exact: true }) }).waitFor();
+check("single toggle updates card state", await toggledCard.evaluate((card, state) => card.classList.contains(state), changedState));
+await toggledCard.screenshot({ path: path.join(shots, "card-toggled.png") });
 
 // Search filters the library.
 await page.locator(".topbar-search input").fill("CET");
@@ -200,7 +203,7 @@ check("nexus user shown", (await page.locator(".nexus-account").count()) === 1);
 await page.locator(".nexus-card").first().click();
 await page.waitForTimeout(800);
 check("nexus file picker opened", (await page.locator(".nexus-file-row").count()) >= 1);
-check("free account download gated", (await page.getByRole("button", { name: /需要 Premium/ }).count()) >= 1);
+check("free account can open file page", await page.getByRole("button", { name: "在应用内打开文件页" }).first().isEnabled());
 await page.screenshot({ path: path.join(shots, "nexus-detail.png") });
 await page.locator(".modal-head .icon-btn").click();
 await page.waitForTimeout(300);
