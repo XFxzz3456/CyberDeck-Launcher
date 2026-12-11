@@ -2326,7 +2326,10 @@ function AppShell() {
       ),
       confirmLabel: t("confirm.restore.confirm"),
       action: async () => {
-        const result = await api.restoreOriginal();
+        const result = await api.restoreOriginal().catch(async (error) => {
+          await refresh().catch((refreshError) => reportBackgroundFailure("restore.refresh", refreshError));
+          throw error;
+        });
         await refresh();
         await loadDiagnostics();
         recordActivity(
@@ -3038,12 +3041,13 @@ function AppShell() {
     new Set(snapshot.conflicts.map((conflict) => conflict.target.toLowerCase())).size;
   // B1 徽标：加载顺序 / 诊断 = 冲突数；发现 = Nexus 未连接；设置 = 游戏目录未链接。
   // （设置项本身即时保存，不存在"未保存变更"状态，所以这里盯的是最需要行动的绑定。）
+  const unfinishedTasks = downloadActive + tasks.filter((task) => task.status !== "success").length;
   const sidebarBadges: SidebarBadges = {
     loadorder: conflictTargets > 0 ? conflictTargets : undefined,
     diagnostics: conflictTargets > 0 ? conflictTargets : undefined,
     discover: nexus !== null && (!nexus.configured || !nexus.connected) ? "!" : undefined,
     settings: snapshot.game ? undefined : 1,
-    downloads: downloadActive > 0 ? downloadActive : undefined,
+    downloads: unfinishedTasks || undefined,
   };
   const switchSteps = [
     t("confirm.profileSwitch.stepRemove"),
@@ -3401,6 +3405,30 @@ function AppShell() {
                 updatePaused={updatePaused}
                 onToggleUpdatePause={(paused) => void handleToggleUpdatePause(paused)}
                 onCancelUpdates={() => void handleCancelUpdates()}
+                localTasks={
+                  <TaskCenter
+                    tasks={tasks}
+                    onOpenLogs={() => {
+                      setView("diagnostics");
+                      setLogViewerRequest((value) => value + 1);
+                    }}
+                    onClearFinished={clearFinishedTasks}
+                    onDismiss={dismissTask}
+                    onRetry={(paths) => void queueImports(paths)}
+                    onCancel={(id) => {
+                      const target = tasks.find((task) => task.id === id);
+                      if (!target || (target.status !== "running" && target.status !== "queued")) return;
+                      // 后端单次调用不可中断：这里只置标记，让循环在边界停下、后续批次不再开始。
+                      if (target.kind === "translate") aiLocCancelRef.current = true;
+                      else if (target.kind === "import") importCancelRef.current = true;
+                      patchTask(id, {
+                        status: "error",
+                        detail: t("job.cancelledByUser"),
+                        error: t("job.cancelledByUser"),
+                      });
+                    }}
+                  />
+                }
               />
             ) : null}
 
@@ -3804,30 +3832,10 @@ function AppShell() {
         }}
       />
 
-      {/* 右下角浮层栈：toast 在任务面板之上垂直排列，
-          两者共用同一容器 ⇒ 结构上不可能互相遮挡（旧版是各自 fixed 定位，靠魔法数字避让）。 */}
       <div className="floating-stack">
         <ToastHost
           toasts={toasts}
           onDismiss={(id) => setToasts((items) => items.filter((item) => item.id !== id))}
-        />
-        <TaskCenter
-          tasks={tasks}
-          onClearFinished={clearFinishedTasks}
-          onDismiss={dismissTask}
-          onRetry={(paths) => void queueImports(paths)}
-          onCancel={(id) => {
-            const target = tasks.find((task) => task.id === id);
-            if (!target || (target.status !== "running" && target.status !== "queued")) return;
-            // 后端单次调用不可中断：这里只置标记，让循环在边界停下、后续批次不再开始。
-            if (target.kind === "translate") aiLocCancelRef.current = true;
-            else if (target.kind === "import") importCancelRef.current = true;
-            patchTask(id, {
-              status: "error",
-              detail: t("job.cancelledByUser"),
-              error: t("job.cancelledByUser"),
-            });
-          }}
         />
       </div>
 

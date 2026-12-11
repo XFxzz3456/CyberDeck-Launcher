@@ -113,40 +113,50 @@ fn current_game(state: &AppStateData) -> AppResult<GameInfo> {
 }
 
 fn build_snapshot(store: &Store) -> AppResult<Snapshot> {
-    let mut data = store.data.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
-    let game = match data.game_dir.as_deref() {
-        Some(root) if game::detected_exe(Path::new(root)).is_file() => Some(game::inspect_game(
-            Path::new(root),
-            "manual",
-            data.last_game_version.as_deref(),
-        )),
-        _ => {
-            let auto = game::detect_game(None, data.last_game_version.as_deref());
-            if let Some(info) = &auto {
-                data.game_dir = Some(info.root.clone());
-                store.save(&data)?;
+    let (mut data, game) = loop {
+        let data = store.snapshot_data();
+        let game = match data.game_dir.as_deref() {
+            Some(root) if game::detected_exe(Path::new(root)).is_file() => Some(game::inspect_game(
+                Path::new(root),
+                "manual",
+                data.last_game_version.as_deref(),
+            )),
+            _ if has_deployed_mods(&data) => None,
+            _ => {
+                let Some(info) = game::detect_game(None, None) else {
+                    break (data, None);
+                };
+                let mut live = store.data.lock().unwrap_or_else(|e| e.into_inner());
+                if live.game_dir != data.game_dir || has_deployed_mods(&live) {
+                    continue;
+                }
+                let mut next = live.clone();
+                next.game_dir = Some(info.root.clone());
+                next.last_game_version = None;
+                next.backup = None;
+                store.save(&next)?;
+                *live = next;
+                break (live.clone(), Some(info));
             }
-            auto
-        }
+        };
+        break (data, game);
     };
     let game_root = game.as_ref().map(|info| PathBuf::from(&info.root));
-    // 读法升级（内部四段号 → 产品版本）后，老状态里存的还是内部号。这里顺手换成
-    // 当前读到的市场号，只在"判定为同一版本"时替换：真更新时保留原值让熔断继续
-    // 挡着；不换的话内部号永远不会被刷新，下次真更新会被同版本判定漏掉。
-    if let Some(info) = &game {
-        if let Some(current) = info.version.as_deref() {
-            let previous = data.last_game_version.clone();
-            let refresh = match previous.as_deref() {
-                Some(prev) => {
-                    !prev.is_empty()
-                        && prev != current
-                        && !game::update_lock_active(Some(prev), Some(current))
-                }
-                None => false,
-            };
-            if refresh {
-                data.last_game_version = Some(current.to_string());
-                store.save(&data)?;
+    // 把同版本的旧四段版本转换为产品版本，同时保留真正的升级熔断。
+    if let (Some(previous), Some(current)) = (
+        data.last_game_version.as_deref(),
+        game.as_ref().and_then(|info| info.version.as_deref()),
+    ) {
+        if !previous.is_empty() && previous != current
+            && !game::update_lock_active(Some(previous), Some(current))
+        {
+            let mut live = store.data.lock().unwrap_or_else(|e| e.into_inner());
+            if live.game_dir == data.game_dir && live.last_game_version == data.last_game_version {
+                let mut next = live.clone();
+                next.last_game_version = Some(current.to_string());
+                store.save(&next)?;
+                *live = next;
+                data = live.clone();
             }
         }
     }
@@ -167,7 +177,8 @@ fn build_snapshot(store: &Store) -> AppResult<Snapshot> {
 /// 启动和手动刷新各跑一次。失败只记日志、不阻断启动——这一步是「顺手把脏数据
 /// 擦干净」，不能反过来变成新的启动故障点。
 fn run_physical_sync(store: &Store) -> AppResult<PhysicalSyncReport> {
-    let game_root = store.snapshot_data().game_dir.map(PathBuf::from);
+    let game_root = store.snapshot_data().game_dir.map(PathBuf::from)
+        .filter(|root| game::detected_exe(root).is_file());
     let report = installer::sync_physical_state(store, game_root.as_deref())?;
     if report.touched() || !report.warnings.is_empty() {
         log_startup(
@@ -237,26 +248,35 @@ fn detect_game_path(store: State<'_, Store>) -> AppResult<Option<GameInfo>> {
     ))
 }
 
+fn has_deployed_mods(data: &schema::AppStateData) -> bool {
+    data.mods.iter().any(|entry| !entry.deployed_files.is_empty())
+}
+
 #[tauri::command]
 fn set_game_dir(store: State<'_, Store>, path: String) -> AppResult<Snapshot> {
     let info = game::validate_game_dir(Path::new(&path))?;
-    let mut data = store.data.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    if data.mods.iter().any(|entry| !entry.deployed_files.is_empty()) {
-        return Err(CommandError::new(
-            "GAME_DIR_LOCKED",
-            "还有模组部署在旧目录里。请先在「模组库」里全部禁用，或点「恢复原始状态」，再切换游戏目录。",
-        ));
+    let observed = store.snapshot_data().game_dir;
+    let same = observed.as_deref().is_some_and(|old| {
+        game::same_game_dir(Path::new(old), Path::new(&info.root))
+    });
+    let mut data = store.data.lock().unwrap_or_else(|e| e.into_inner());
+    if data.game_dir != observed {
+        return Err(CommandError::new("GAME_DIR_CHANGED", "游戏目录刚刚发生变化，请重试。"));
     }
-    let changed = data
-        .game_dir
-        .as_deref()
-        .map(|old| !old.eq_ignore_ascii_case(&info.root))
-        .unwrap_or(true);
-    data.game_dir = Some(info.root.clone());
-    if changed {
-        data.last_game_version = None;
+    if !same {
+        if has_deployed_mods(&data) {
+            return Err(CommandError::new(
+                "GAME_DIR_LOCKED",
+                "还有模组部署在旧目录里。请先在「模组库」里全部禁用，或点「恢复原始状态」，再切换游戏目录。",
+            ));
+        }
+        let mut next = data.clone();
+        next.game_dir = Some(info.root);
+        next.last_game_version = None;
+        next.backup = None;
+        store.save(&next)?;
+        *data = next;
     }
-    store.save(&data)?;
     drop(data);
     build_snapshot(&store)
 }
@@ -264,7 +284,7 @@ fn set_game_dir(store: State<'_, Store>, path: String) -> AppResult<Snapshot> {
 #[tauri::command]
 fn clear_game_dir(store: State<'_, Store>) -> AppResult<Snapshot> {
     let mut data = store.data.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    if data.mods.iter().any(|entry| !entry.deployed_files.is_empty()) {
+    if has_deployed_mods(&data) {
         return Err(CommandError::new(
             "GAME_DIR_LOCKED",
             "还有模组部署中，不能直接清除游戏目录。",
@@ -4017,6 +4037,7 @@ fn log_startup(data_dir: &Path, note: &str) {
 /// 窗口内 `nxm://` 交既有收件箱，外部站点交系统浏览器。
 #[tauri::command]
 async fn open_nexus_browser(app: AppHandle, store: State<'_, Store>, mod_id: Option<u64>, file_id: Option<u64>) -> AppResult<()> {
+    let _operation = nexus_browser::TAB_OPERATIONS.lock().await;
     nexus_browser::open(&app, &store.data_dir, mod_id, file_id)
 }
 
@@ -4031,19 +4052,22 @@ fn nexus_browser_tabs(app: AppHandle) -> AppResult<Vec<nexus_browser::BrowserTab
 /// 新建标签。地址必须是 nexusmods.com 站内，防注入。
 #[tauri::command]
 async fn nexus_browser_new_tab(app: AppHandle, store: State<'_, Store>, url: String) -> AppResult<String> {
+    let _operation = nexus_browser::TAB_OPERATIONS.lock().await;
     nexus_browser::new_tab(&app, &store.data_dir, &url)
 }
 
 /// 关闭标签。
 #[tauri::command]
-fn nexus_browser_close_tab(app: AppHandle, label: String) -> AppResult<()> {
-    nexus_browser::close_tab(&app, &label)
+async fn nexus_browser_close_tab(app: AppHandle, label: String, focus_page: Option<bool>) -> AppResult<()> {
+    let _operation = nexus_browser::TAB_OPERATIONS.lock().await;
+    nexus_browser::close_tab(&app, &label, focus_page.unwrap_or(true))
 }
 
 /// 切换活动标签。
 #[tauri::command]
-fn nexus_browser_activate_tab(app: AppHandle, label: String) -> AppResult<()> {
-    nexus_browser::activate_tab(&app, &label)
+async fn nexus_browser_activate_tab(app: AppHandle, label: String, focus_page: Option<bool>) -> AppResult<()> {
+    let _operation = nexus_browser::TAB_OPERATIONS.lock().await;
+    nexus_browser::activate_tab(&app, &label, focus_page.unwrap_or(true))
 }
 
 /// 导航指定标签（地址白名单校验）。
@@ -4090,7 +4114,8 @@ fn nexus_browser_zoom(label: String) -> f64 {
 
 /// 外壳命令：自绘标题栏的窗口控制。
 #[tauri::command]
-fn nexus_browser_window_action(app: AppHandle, action: String) -> AppResult<()> {
+async fn nexus_browser_window_action(app: AppHandle, action: String) -> AppResult<()> {
+    let _operation = nexus_browser::TAB_OPERATIONS.lock().await;
     nexus_browser::window_action(&app, &action)
 }
 
@@ -4256,23 +4281,32 @@ fn restore_original(store: State<'_, Store>) -> AppResult<RestoreResult> {
             "还没有配置游戏目录，无法恢复。",
         ));
     };
-    let mut undeployed = 0usize;
     let mut warnings = Vec::new();
-    for entry in snapshot
-        .mods
-        .iter()
-        .filter(|entry| !entry.deployed_files.is_empty())
-    {
+    let mut failed = false;
+    let mut attempted = 0;
+    for entry in snapshot.mods.iter().filter(|entry| !entry.deployed_files.is_empty()) {
+        attempted += 1;
         match installer::undeploy_mod(&store, &entry.id, Path::new(&game_root)) {
-            Ok(items) => {
-                undeployed += 1;
-                warnings.extend(items);
+            Ok(items) => warnings.extend(items),
+            Err(err) => {
+                failed = true;
+                warnings.push(format!("{}：{}", entry.name, err.message));
             }
-            Err(err) => warnings.push(format!("{}：{}", entry.name, err.message)),
         }
     }
 
-    let mut data = store.data.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut data = store.data.lock().unwrap_or_else(|e| e.into_inner());
+    if data.game_dir.as_deref() != Some(game_root.as_str()) {
+        return Err(CommandError::new("GAME_DIR_CHANGED", "游戏目录刚刚发生变化，请重试。"));
+    }
+    let remaining = data.mods.iter().map(|entry| entry.deployed_files.len()).sum::<usize>();
+    if failed || remaining > 0 {
+        let detail = warnings.first().map(String::as_str).unwrap_or("");
+        return Err(CommandError::new(
+            "RESTORE_INCOMPLETE",
+            format!("恢复未完成，仍有 {remaining} 个文件登记为已部署。关闭占用这些文件的程序后可重试。{detail}"),
+        ));
+    }
     let restored_files = match backup::restore_backup(&store, Path::new(&game_root), &mut data) {
         Ok(result) => {
             warnings.extend(result.warnings);
@@ -4286,12 +4320,11 @@ fn restore_original(store: State<'_, Store>) -> AppResult<RestoreResult> {
     };
     for entry in &mut data.mods {
         entry.enabled = false;
-        entry.deployed_files.clear();
     }
     data.load_order.clear();
     store.save(&data)?;
     Ok(RestoreResult {
-        undeployed,
+        undeployed: attempted,
         restored_files,
         warnings,
     })

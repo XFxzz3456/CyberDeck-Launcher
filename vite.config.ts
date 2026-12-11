@@ -28,6 +28,9 @@ export default defineConfig({
     },
   },
   build: {
+    rollupOptions: {
+      input: { main: "index.html", nexus: "nexus-shell-v9.html" },
+    },
     target: "chrome105",
     minify: "oxc",
     sourcemap: false,

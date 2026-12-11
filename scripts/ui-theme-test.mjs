@@ -22,6 +22,7 @@ await context.addInitScript(() => {
 });
 const page = await context.newPage();
 const errors = [];
+const failures = [];
 page.on("console", (message) => {
   if (message.type() === "error" && !message.text().includes("favicon")) errors.push(message.text());
 });
@@ -29,7 +30,7 @@ page.on("pageerror", (error) => errors.push(error.message));
 
 const check = (label, condition) => {
   if (!condition) {
-    errors.push(`CHECK FAILED: ${label}`);
+    failures.push(label);
     console.log(`FAIL ${label}`);
   } else {
     console.log(`ok   ${label}`);
@@ -61,7 +62,7 @@ await page.screenshot({ path: path.join(shots, "ui-060-library.png") });
 await openSettings();
 check("appearance panel rendered", await page.locator(".appearance-card").first().isVisible());
 check("two style families rendered", (await page.locator(".family-card").count()) === 2);
-check("four cyber presets rendered", (await page.locator(".preset-chip").count()) === 4);
+check("two cyber presets rendered", (await page.locator(".preset-chip").count()) === 2);
 
 // 大类切换：现代风收起赛博预设，切回来要回到上次用的那套，而不是重置成 NCPD。
 await page.getByRole("button", { name: /现代风/ }).click();
@@ -214,4 +215,4 @@ await page.screenshot({ path: path.join(shots, "ui-060-1120-scale90.png") });
 check("no console errors", errors.length === 0);
 if (errors.length) console.log("ERRORS", errors);
 await browser.close();
-process.exit(errors.length === 0 ? 0 : 1);
+process.exit(failures.length === 0 ? 0 : 1);

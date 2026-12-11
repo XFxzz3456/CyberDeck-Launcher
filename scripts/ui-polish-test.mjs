@@ -75,14 +75,15 @@ await page.locator('input[type="file"]').setInputFiles([
 await page.waitForTimeout(150);
 await page.getByRole("button", { name: /导入 2 个文件/ }).click();
 await page.waitForTimeout(220);
-check("task center visible", (await page.locator(".task-center").count()) === 1);
-check("task rows queued", (await page.locator(".task-row").count()) >= 2);
-await page.screenshot({ path: path.join(shots, "task-center.png") });
+check("task center leaves library unobstructed", (await page.locator(".task-center").count()) === 0);
 await page.waitForTimeout(2400);
 check("multi import results", (await page.locator(".import-review-row").count()) >= 1);
 await page.screenshot({ path: path.join(shots, "task-results.png") });
 await page.locator(".modal-foot .btn-ghost").last().click();
-await page.waitForTimeout(300);
+await page.getByRole("button", { name: "下载中心", exact: true }).click();
+await page.getByRole("button", { name: "展开面板" }).click();
+check("download center shows import tasks", (await page.locator(".task-row").count()) >= 2);
+await page.screenshot({ path: path.join(shots, "task-center.png") });
 
 // Log extraction
 await page.getByRole("button", { name: /运行诊断/ }).first().click();

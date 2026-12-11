@@ -87,6 +87,9 @@ pub fn restore_backup(
             "还没有备份。第一次部署模组时启动器会自动创建，也可以在设置里手动创建。",
         )
     })?;
+    if !crate::game::same_game_dir(Path::new(&backup.game_dir), game_root) {
+        return Err(CommandError::new("NO_BACKUP", "当前游戏目录还没有备份。"));
+    }
     let root = PathBuf::from(&backup.root).join("files");
     if !root.is_dir() {
         return Err(CommandError::new(

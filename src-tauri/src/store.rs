@@ -1,4 +1,5 @@
 use crate::schema::{AppResult, AppStateData, CommandError};
+use std::collections::HashSet;
 use std::fs;
 use std::io::Write as _;
 use std::path::{Component, Path, PathBuf};
@@ -270,8 +271,24 @@ fn sanitize_loaded_state(state: &mut AppStateData) {
             }
         }
     }
-    state.load_order.retain(|p| !p.trim().is_empty());
-    state.load_order.dedup();
+    prune_stale_load_order(state);
+}
+
+fn prune_stale_load_order(state: &mut AppStateData) {
+    let known_archives: HashSet<String> = state.mods.iter().flat_map(|entry| {
+        entry.planned_files.iter().chain(entry.deployed_files.iter().map(|file| &file.relative_path))
+    }).filter_map(|path| normalize_rel(path)).map(|path| path.to_ascii_lowercase())
+        .filter(|path| path.ends_with(".archive")).collect();
+    let mut seen = HashSet::new();
+    state.load_order.retain_mut(|path| {
+        let Some(normalized) = normalize_rel(path) else { return false };
+        let key = normalized.to_ascii_lowercase();
+        if !known_archives.contains(&key) || !seen.insert(key) {
+            return false;
+        }
+        *path = normalized;
+        true
+    });
 }
 
 pub fn normalize_rel(raw: &str) -> Option<String> {
@@ -601,15 +618,16 @@ mod staging_dir_tests {
             .and_then(|mods| mods.as_array())
             .map(|mods| mods.len())
             .unwrap_or(0);
-        let parsed: crate::schema::AppStateData =
+        let mut parsed: crate::schema::AppStateData =
             serde_json::from_str(&raw).expect("完整状态解析失败——改 schema 时破坏了兼容性");
         assert_eq!(parsed.mods.len(), expected, "模组条数必须完全一致");
-        // 其它顶层字段必须还在（丢库事故的直接判据：字段整体消失）。
-        assert!(
-            parsed.load_order.len() <= parsed.mods.len() * 8,
-            "load_order 长度异常，可能解析错位"
-        );
-        assert_eq!(parsed.mods.len(), parsed.mods.len());
+        let original_order_count = parsed.load_order.len();
+        prune_stale_load_order(&mut parsed);
+        let clean_order = parsed.load_order.clone();
+        prune_stale_load_order(&mut parsed);
+        assert_eq!(parsed.load_order, clean_order);
+        assert!(parsed.load_order.len() <= original_order_count);
+        println!("加载顺序清理：{} → {}", original_order_count, parsed.load_order.len());
         println!(
             "解析成功：{} 条模组，其中汉化包 {} 条、已绑定父级 {} 条",
             parsed.mods.len(),

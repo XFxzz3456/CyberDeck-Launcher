@@ -54,7 +54,7 @@ check("详情抽屉有 AI 汉化块", (await drawerAi.count()) === 1, `count=${a
 
 const aiBtn = drawerAi.getByRole("button");
 const aiBtnText = ((await aiBtn.innerText()) ?? "").replace(/\s+/g, "");
-check("按钮文案是「AI汉化…」", aiBtnText.includes("AI汉化"), `text=${aiBtnText}`, "aiBtnText");
+check("详情入口文案是「查看汉化清单」", aiBtnText === "查看汉化清单", `text=${aiBtnText}`, "aiBtnText");
 check("未汉化时按钮可用（mock 已配置接口）", !(await aiBtn.isDisabled()), "", "aiBtnEnabled");
 
 const located = await drawerAi.getAttribute("data-located");
@@ -63,7 +63,7 @@ check("未汉化时状态标记为 false", located === "false", `data-located=${
 // 点开弹窗：出现 loc 模式的内容（扫描计划标题）
 await aiBtn.click();
 await page.waitForTimeout(1500);
-const dialogText = await page.locator(".modal, [role=dialog]").first().innerText().catch(() => "");
+const dialogText = await page.locator(".modal").filter({ hasText: "// AI LOCALIZE" }).last().innerText({ timeout: 4000 }).catch(() => "");
 check("点击后打开汉化弹窗", /汉化|本地化|覆盖层/.test(dialogText), `modal=${dialogText.slice(0, 40)}`, "aiDialog");
 // 关闭 AI 弹窗与详情抽屉。Esc 是「只关最上面那层」（见 lib/escLayer），
 // 所以这里必须按两次：第一次关弹窗、第二次关抽屉。以前两层共用一个

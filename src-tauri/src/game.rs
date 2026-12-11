@@ -22,6 +22,16 @@ pub const PRELAUNCHER_EXE: &str = "REDprelauncher.exe";
 /// 直启后观察窗口：2 秒内进程就退出，判定为直启失败（DRM 拦截 / 缺运行库），走回退。
 const DIRECT_PROBE_MS: u64 = 2000;
 
+pub(crate) fn same_game_dir(left: &Path, right: &Path) -> bool {
+    let equal = |a: &Path, b: &Path| {
+        a.to_string_lossy().eq_ignore_ascii_case(&b.to_string_lossy())
+    };
+    equal(left, right) || match (fs::canonicalize(left), fs::canonicalize(right)) {
+        (Ok(left), Ok(right)) => equal(&left, &right),
+        _ => false,
+    }
+}
+
 pub fn detected_exe(root: &Path) -> PathBuf {
     root.join("bin").join("x64").join(GAME_EXE)
 }

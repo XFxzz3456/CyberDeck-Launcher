@@ -254,6 +254,14 @@ fn staged_conflict_is_visible_before_enable() {
     let mod_a = install(&fixture, &zip_a);
     let mod_b = install(&fixture, &zip_b);
     assert_eq!(mod_b.planned_files, vec!["archive/pc/mod/shared.archive"]);
+
+    let staged = fixture.store.snapshot_data();
+    let conflicts = collect_conflicts(&staged.mods);
+    assert_eq!(conflicts.len(), 1);
+    assert!(conflicts[0].pending);
+    assert_eq!(conflicts[0].other_mod_id.as_deref(), Some(mod_a.id.as_str()));
+    assert!(!fixture.game.join("archive/pc/mod/shared.archive").exists());
+
     let game = validate_game_dir(&fixture.game).unwrap();
     deploy_mod(&fixture.store, &mod_a.id, &game).unwrap();
 
@@ -275,6 +283,25 @@ fn staged_conflict_is_visible_before_enable() {
         std::fs::read_to_string(fixture.game.join("archive/pc/mod/shared.archive")).unwrap(),
         "a"
     );
+}
+
+#[test]
+fn store_load_prunes_unknown_archive_order_and_preserves_known_staged_archive() {
+    let fixture = Fixture::new();
+    let zip = fixture.zip("Staged.zip", &[("Staged/known.archive", b"data".as_slice())]);
+    install(&fixture, &zip);
+    let mut state = fixture.store.snapshot_data();
+    state.load_order = vec![
+        "archive/pc/mod/gone.archive".into(),
+        "archive\\pc\\mod\\known.archive".into(),
+        "archive/PC/mod/KNOWN.archive".into(),
+    ];
+    let original_profiles = serde_json::to_value(&state.profiles).unwrap();
+    fixture.store.save(&state).unwrap();
+
+    let reopened = Store::load(fixture.store.data_dir.clone()).unwrap().snapshot_data();
+    assert_eq!(reopened.load_order, ["archive/pc/mod/known.archive"]);
+    assert_eq!(serde_json::to_value(&reopened.profiles).unwrap(), original_profiles);
 }
 
 #[test]
@@ -591,6 +618,22 @@ fn unknown_layout_is_rejected_with_actionable_error() {
     let error = install_zip(&fixture.store, zip.to_str().unwrap()).unwrap_err();
     assert_eq!(error.code, "LAYOUT_UNKNOWN");
     assert!(error.message.contains("archive/"));
+}
+
+#[test]
+fn undeploy_clears_manifest_for_an_already_removed_target() {
+    let fixture = Fixture::new();
+    let zip = fixture.zip("AlreadyGone.zip", &[("Gone/gone.archive", b"data".as_slice())]);
+    let entry = install(&fixture, &zip);
+    let game = validate_game_dir(&fixture.game).unwrap();
+    deploy_mod(&fixture.store, &entry.id, &game).unwrap();
+
+    std::fs::remove_file(fixture.game.join("archive/pc/mod/gone.archive")).unwrap();
+    undeploy_mod(&fixture.store, &entry.id, &fixture.game).unwrap();
+
+    let state = fixture.store.snapshot_data();
+    assert!(state.mods[0].deployed_files.is_empty());
+    assert!(!state.mods[0].enabled);
 }
 
 /// 禁用时删不掉的文件必须留在部署清单里。

@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Nexus Shell</title>
+<style>
+  /* 全部颜色/字体/切角走启动器主题变量，由主进程注入计算后的快照。
+     未收到快照时用 NCPD 默认配色兜底。 */
+  :root {
+    color-scheme: dark;
+    --bg: #07090c; --bg-2: #0a0d12; --panel: #0d1117; --panel-2: #10161e; --panel-3: #141b24;
+    --line: #222b37; --line-soft: #1a212b; --line-hot: #3a4655;
+    --text: #e9eef5; --text-2: #b8c1cd; --muted: #93a0af; --muted-2: #717e8d;
+    --accent: #fcee0a; --accent-rgb: 252, 238, 10; --accent-ink: #08090b;
+    --accent-soft: #d8cd1a; --accent-hover: #fff83d;
+    --font: "Inter", "Microsoft YaHei UI", sans-serif;
+    --display: "Rajdhani", "Bahnschrift", sans-serif;
+    --mono: "JetBrains Mono", Consolas, monospace;
+    --btn-cut: 7px; --ui-scale: 1; --scanline-opacity: 0;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font: calc(12px * var(--ui-scale)) / 1.4 var(--font);
+    user-select: none;
+  }
+
+  #shell {
+    display: flex; align-items: center; height: 100%; gap: 8px;
+    padding: 0 0 0 9px; background: var(--panel);
+    border-bottom: 1px solid var(--line); position: relative;
+  }
+  .navigation, .win-controls, .options { display: flex; align-items: center; flex: none; }
+  .navigation { gap: 2px; }
+  .options { gap: 6px; }
+  .options[hidden] { display: none; }
+  .drag-space { flex: 0 0 clamp(26px, 5vw, 72px); align-self: stretch; }
+  .win-controls { align-self: stretch; }
+  .win-controls { display: flex; height: 100%; }
+  .win-btn {
+    width: 44px; height: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0;
+    background: transparent; color: var(--muted); clip-path: none;
+  }
+  .win-btn svg { width: 12px; height: 12px; }
+  .win-btn:hover:not(:disabled) { background: var(--panel-3); color: var(--text); border-color: transparent; }
+  .win-btn.close:hover { background: #c42b1c; color: #fff; }
+
+  /* ── 缩放控件 ── */
+  .zoom { display: flex; align-items: center; gap: 1px; flex: none; }
+  .zoom button { min-width: 24px; height: 26px; padding: 0; font-family: var(--mono); font-size: 14px; }
+  #zoom-level {
+    min-width: 44px; height: 26px; display: grid; place-items: center;
+    color: var(--accent); font-family: var(--mono); font-size: 11px;
+    background: var(--bg-2); border: 1px solid var(--line); cursor: pointer;
+  }
+  #zoom-level:hover { border-color: rgba(var(--accent-rgb), .5); }
+  /* 底部强调细线：赛博主题发光，modern 主题 --nav-mark-glow=none 自动收敛。 */
+  #shell::before {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(var(--accent-rgb), .55) var(--panel-rule-width, 58px), transparent);
+    box-shadow: var(--nav-mark-glow, none);
+  }
+
+
+  /* ── 标签栏 ── */
+  .tabs {
+    flex: 0 1 auto; min-width: 0; max-width: 36%; display: flex; gap: 3px;
+    overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    display: flex; align-items: center; gap: 6px; padding: 5px 6px; cursor: pointer;
+    flex: 0 1 180px; width: 180px; min-width: 30px; position: relative;
+    container-type: inline-size; white-space: nowrap;
+    color: var(--text-2); background: var(--panel-3); border: 1px solid var(--line-soft);
+    clip-path: polygon(var(--btn-cut) 0, 100% 0, 100% calc(100% - var(--btn-cut)), calc(100% - var(--btn-cut)) 100%, 0 100%, 0 var(--btn-cut));
+    transition: color .12s, background .12s;
+  }
+  .tab:hover { color: var(--text); background: var(--panel-3); border-color: var(--line-hot); }
+  .tab.active {
+    color: var(--text); background: var(--panel-2);
+    border-color: rgba(var(--accent-rgb), .45);
+  }
+  .tab.active::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--nav-mark-width, 2px);
+    background: var(--accent); box-shadow: var(--nav-mark-glow, none);
+  }
+  .tab .tab-select {
+    flex: 1; min-width: 0; padding: 1px; height: auto; border: 0;
+    display: flex; align-items: center; gap: 6px;
+    background: transparent; color: inherit; clip-path: none;
+    overflow: hidden; text-align: left;
+  }
+  .tab .tab-select:hover { background: transparent; color: var(--text); }
+  .tab:focus-within { box-shadow: inset 0 0 0 2px var(--text-2); }
+  .tab .favicon {
+    width: 12px; height: 12px; flex: none; border: 1px solid var(--line-hot);
+    background: rgba(var(--accent-rgb), .12);
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  }
+  .tab.active .favicon { border-color: var(--accent); background: rgba(var(--accent-rgb), .3); }
+  .tab .label { overflow: hidden; text-overflow: ellipsis; font-size: calc(11.5px * var(--ui-scale)); }
+  .tab .x {
+    flex: none; min-width: 0; width: 19px; height: 20px; padding: 0; border: 0;
+    display: grid; place-items: center; background: transparent; clip-path: none;
+    color: var(--text-2); font-family: var(--mono); font-size: 13px; line-height: 1;
+  }
+  .tab .x:hover { color: var(--text); background: rgba(var(--accent-rgb), .14); }
+  @container (max-width: 84px) {
+    .tab .favicon { display: none; }
+  }
+  @container (max-width: 32px) {
+    .tab .label { display: none; }
+    .tab .tab-select { position: absolute; inset: 0; }
+    .tab .x { position: relative; width: 14px; margin-left: auto; }
+  }
+
+  /* ── 通用按钮 ── */
+  button {
+    display: inline-grid; place-items: center; flex: none;
+    min-width: 30px; height: 28px; padding: 0 9px; font: inherit; cursor: pointer;
+    color: var(--text-2); background: var(--panel-3); border: 1px solid var(--line);
+    clip-path: polygon(var(--btn-cut) 0, 100% 0, 100% calc(100% - var(--btn-cut)), calc(100% - var(--btn-cut)) 100%, 0 100%, 0 var(--btn-cut));
+    transition: color .12s, background .12s, border-color .12s;
+  }
+  button svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  button:hover:not(:disabled) {
+    color: var(--accent); background: var(--panel-3); border-color: rgba(var(--accent-rgb), .5);
+  }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .35; cursor: default; }
+  .navigation button, #more, #open-external {
+    width: 34px; height: 34px; padding: 0;
+    border: 1px solid transparent; background: transparent;
+    border-radius: 5px; clip-path: none;
+  }
+  .navigation button:hover, #more:hover, #open-external:hover,
+  #more[aria-expanded="true"] { background: var(--panel-3); border-color: var(--line); }
+  .navigation button svg { width: 17px; height: 17px; }
+  #open-external { width: 42px; }
+  #open-external img { display: block; width: 25px; height: 25px; }
+  #more svg { fill: currentColor; stroke: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+  /* ── 地址栏 ── */
+  .address {
+    flex: 1 1 240px; min-width: 95px; display: flex; align-items: center; height: 30px;
+    background: var(--bg-2); border: 1px solid var(--line);
+    clip-path: polygon(var(--btn-cut) 0, 100% 0, 100% calc(100% - var(--btn-cut)), calc(100% - var(--btn-cut)) 100%, 0 100%, 0 var(--btn-cut));
+  }
+  .address:focus-within { border-color: var(--accent); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .18); }
+  .address .lock { padding: 0 3px 0 9px; flex: none; color: var(--text-2); display: grid; place-items: center; }
+  .address .lock svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+  .address-field { position: relative; flex: 1; min-width: 0; height: 100%; }
+  #url, #url-preview {
+    width: 100%; height: 100%; padding: 0 8px 0 3px;
+  }
+  #url-preview {
+    display: block; position: absolute; inset: 0; overflow: hidden;
+    line-height: 28px;
+    text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
+  }
+  #url-preview:empty::before { content: "nexusmods.com/cyberpunk2077"; color: var(--muted-2); }
+  #url {
+    position: absolute; inset: 0; font: inherit; outline: none; border: 0;
+    color: var(--text); background: transparent; user-select: text; opacity: 0;
+  }
+  #url::placeholder { color: var(--muted-2); }
+  .address:focus-within #url { opacity: 1; }
+  .address:focus-within #url-preview { visibility: hidden; }
+
+
+  #status { flex: 0 1 auto; color: var(--muted); font-size: calc(11px * var(--ui-scale)); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* 扫描线：跟随主题，mono/light 为 0 自动隐藏 */
+  #shell::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(var(--accent-rgb), .12) 3px 4px);
+    opacity: var(--scanline-opacity);
+  }
+</style>
+</head>
+<body>
+<header id="shell">
+  <nav class="navigation" aria-label="网页导航">
+    <button id="back" title="后退" aria-label="后退"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <button id="forward" title="前进" aria-label="前进"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+    <button id="reload" title="刷新" aria-label="刷新"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.7M20 4v7h-7"/></svg></button>
+  </nav>
+  <div class="tabs" id="tabs" role="tablist" aria-label="浏览器标签"></div>
+  <button id="newtab" title="新建标签" aria-label="新建标签">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+  <form class="address" id="address">
+    <span class="lock" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></span>
+    <div class="address-field">
+      <span id="url-preview" aria-hidden="true"></span>
+      <input id="url" type="text" aria-label="地址" aria-keyshortcuts="Control+L" spellcheck="false" placeholder="nexusmods.com/cyberpunk2077" />
+    </div>
+  </form>
+  <div class="drag-space" data-tauri-drag-region></div>
+  <span id="status" role="status"></span>
+  <div class="options" id="options" hidden>
+    <button id="home" title="Nexus 首页" aria-label="Nexus 首页"><svg viewBox="0 0 24 24"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></button>
+    <div class="zoom">
+      <button id="zoom-out" title="缩小" aria-label="缩小">&#8722;</button>
+      <button id="zoom-level" title="恢复到 100%" aria-label="恢复到 100%">100%</button>
+      <button id="zoom-in" title="放大" aria-label="放大">+</button>
+    </div>
+  </div>
+  <button id="open-external" title="在默认浏览器中打开当前网页" aria-label="在默认浏览器中打开当前网页" disabled>
+    <img src="/brand/microsoft-edge.png" alt="" draggable="false" width="25" height="25" />
+  </button>
+  <button id="more" title="更多浏览器操作" aria-label="更多浏览器操作" aria-expanded="false" aria-controls="options">
+    <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+  </button>
+  <div class="win-controls">
+    <button class="win-btn" id="win-min" title="最小化" aria-label="最小化"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button class="win-btn" id="win-max" title="最大化或还原" aria-label="最大化或还原"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14"/></svg></button>
+    <button class="win-btn close" id="win-close" title="关闭窗口" aria-label="关闭窗口"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+</header>
+<script type="module">
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+const HOME = "https://www.nexusmods.com/cyberpunk2077";
+const $ = (id) => document.getElementById(id);
+let tabs = [];
+let active = "";
+let refreshSequence = 0;
+let zoomQueue = Promise.resolve();
+
+function status(msg) { $("status").textContent = msg || ""; }
+
+function activeTab() { return tabs.find((tab) => tab.label === active); }
+
+function renderZoom() {
+  $("zoom-level").textContent = Math.round((activeTab()?.zoom ?? 1) * 100) + "%";
+}
+
+function changeZoom(delta) {
+  const label = active;
+  if (!label) return;
+  zoomQueue = zoomQueue.then(async () => {
+    const tab = tabs.find((tab) => tab.label === label);
+    if (!tab) return;
+    const factor = delta === null ? 1 : Math.round((tab.zoom + delta) * 10) / 10;
+    const applied = await call("nexus_browser_set_zoom", { label, factor });
+    const current = tabs.find((tab) => tab.label === label);
+    if (current && typeof applied === "number") current.zoom = applied;
+    renderZoom();
+  });
+}
+
+async function call(cmd, args = {}) {
+  try { return await invoke(cmd, args); }
+  catch (e) { status(String(e?.message || e)); return null; }
+}
+
+/* ── 皮肤：拉取主窗口快照，套用计算后的 CSS 变量 ── */
+async function applyTheme() {
+  const theme = await call("nexus_browser_theme");
+  if (!theme) return;
+  const root = document.documentElement;
+  for (const [key, value] of Object.entries(theme.vars || {})) {
+    if (key.startsWith("--")) root.style.setProperty(key, value);
+  }
+  if (theme.style) root.dataset.style = theme.style;
+  if (theme.mode) {
+    root.dataset.mode = theme.mode;
+    root.style.colorScheme = theme.mode;
+  }
+}
+
+let tabAction = Promise.resolve();
+
+function changeTab(action, label, fromToolbar) {
+  if (!label) return;
+  tabAction = tabAction.then(async () => {
+    try {
+      await invoke(action === "close" ? "nexus_browser_close_tab" : "nexus_browser_activate_tab", {
+        label, focusPage: !fromToolbar,
+      });
+    } catch (error) {
+      status(String(error?.message || error));
+      return;
+    }
+    await refresh();
+    if (fromToolbar) $("tabs").querySelector(".tab.active .tab-select")?.focus({ preventScroll: true });
+  });
+}
+
+function render() {
+  const box = $("tabs");
+  const focused = box.contains(document.activeElement) ? document.activeElement?.dataset : null;
+  const scroll = box.scrollLeft;
+  box.replaceChildren();
+  for (const t of tabs) {
+    const selected = t.label === active;
+    const el = document.createElement("div");
+    el.className = "tab" + (selected ? " active" : "");
+    el.setAttribute("role", "presentation");
+    const title = t.title || "Nexus";
+    const select = document.createElement("button");
+    select.className = "tab-select";
+    select.type = "button";
+    select.title = title;
+    select.dataset.tabLabel = t.label;
+    select.dataset.control = "select";
+    select.setAttribute("role", "tab");
+    select.setAttribute("aria-selected", String(selected));
+    select.setAttribute("aria-label", title);
+    select.tabIndex = selected ? 0 : -1;
+    const fav = document.createElement("span");
+    fav.className = "favicon";
+    fav.setAttribute("aria-hidden", "true");
+    const name = document.createElement("span");
+    name.className = "label";
+    name.textContent = title;
+    select.append(fav, name);
+    select.addEventListener("click", (event) => changeTab("select", t.label, event.detail === 0));
+    const close = document.createElement("button");
+    close.className = "x";
+    close.type = "button";
+    close.dataset.tabLabel = t.label;
+    close.dataset.control = "close";
+    close.textContent = "\u00d7";
+    close.setAttribute("aria-label", "关闭标签 " + title);
+    close.tabIndex = selected ? 0 : -1;
+    close.addEventListener("click", (event) => changeTab("close", t.label, event.detail === 0));
+    el.append(select, close);
+    box.appendChild(el);
+  }
+  box.scrollLeft = scroll;
+  if (focused) {
+    const replacement = [...box.querySelectorAll("button")].find((button) =>
+      button.dataset.tabLabel === focused.tabLabel && button.dataset.control === focused.control);
+    (replacement || box.querySelector(".tab.active .tab-select"))?.focus({ preventScroll: true });
+  }
+  $("open-external").disabled = !/^https?:\/\//i.test(activeTab()?.url || "");
+  if (document.activeElement !== $("url")) syncAddress();
+  renderZoom();
+}
+
+const addressInput = $("url");
+
+function pageAddress() {
+  return activeTab()?.url || "";
+}
+
+function syncAddress() {
+  addressInput.value = pageAddress();
+  $("address").title = addressInput.value;
+  $("url-preview").textContent = addressInput.value;
+  if (document.activeElement !== addressInput) addressInput.scrollLeft = 0;
+}
+
+function focusAddress() {
+  addressInput.focus();
+  addressInput.select();
+}
+
+addressInput.addEventListener("focus", () => {
+  syncAddress();
+  addressInput.select();
+});
+addressInput.addEventListener("blur", syncAddress);
+$("address").addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 || document.activeElement === addressInput) return;
+  event.preventDefault();
+  focusAddress();
+});
+function runShortcut(action, fromToolbar) {
+  if (action === "address") {
+    focusAddress();
+    return;
+  }
+  if (action === "close") {
+    changeTab("close", active, fromToolbar);
+    return;
+  }
+  const index = tabs.findIndex((tab) => tab.label === active);
+  if (tabs.length < 2) return;
+  const offset = action === "previous" ? -1 : 1;
+  const next = (index + offset + tabs.length) % tabs.length;
+  changeTab("select", tabs[next].label, fromToolbar);
+}
+
+$("tabs").addEventListener("keydown", (event) => {
+  const label = event.target.dataset.tabLabel;
+  if (!label || event.ctrlKey || event.altKey || event.metaKey) return;
+  const index = tabs.findIndex((tab) => tab.label === label);
+  if (index < 0) return;
+  let next;
+  switch (event.key) {
+    case "ArrowRight": next = (index + 1) % tabs.length; break;
+    case "ArrowLeft": next = (index + tabs.length - 1) % tabs.length; break;
+    case "Home": next = 0; break;
+    case "End": next = tabs.length - 1; break;
+    case "Delete":
+      event.preventDefault();
+      changeTab("close", label, true);
+      return;
+    default: return;
+  }
+  event.preventDefault();
+  changeTab("select", tabs[next].label, true);
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && document.activeElement === addressInput) {
+    event.preventDefault();
+    addressInput.blur();
+    return;
+  }
+  if (!event.ctrlKey || event.altKey || event.metaKey) return;
+  const key = event.key.toLowerCase();
+  const action = key === "tab"
+    ? event.shiftKey ? "previous" : "next"
+    : !event.shiftKey && key === "l" ? "address"
+    : !event.shiftKey && key === "w" ? "close" : null;
+  if (action) {
+    event.preventDefault();
+    runShortcut(action, true);
+  }
+});
+
+async function refresh() {
+  const request = ++refreshSequence;
+  const list = await call("nexus_browser_tabs");
+  if (!list || request !== refreshSequence) return;
+  tabs = list;
+  const previous = active;
+  active = tabs.find((tab) => tab.active)?.label || "";
+  if (active !== previous) addressInput.blur();
+  render();
+  if (active !== previous) {
+    $("tabs").querySelector(".tab.active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+}
+
+$("tabs").addEventListener("wheel", (event) => {
+  const strip = $("tabs");
+  if (event.ctrlKey || event.deltaX || strip.scrollWidth <= strip.clientWidth) return;
+  event.preventDefault();
+  strip.scrollLeft += event.deltaY;
+}, { passive: false });
+
+$("newtab").addEventListener("click", async () => {
+  await call("nexus_browser_new_tab", { url: HOME });
+  await refresh();
+});
+$("address").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const url = addressInput.value.trim();
+  const label = active;
+  if (document.activeElement !== addressInput || !url || !label) return;
+  const full = /^https?:\/\//i.test(url) ? url : "https://" + url;
+  status("");
+  addressInput.blur();
+  await call("nexus_browser_navigate", { label, url: full });
+  await refresh();
+});
+
+$("back").addEventListener("click", () => call("nexus_browser_history", { label: active, action: "back" }));
+$("forward").addEventListener("click", () => call("nexus_browser_history", { label: active, action: "forward" }));
+$("reload").addEventListener("click", () => call("nexus_browser_history", { label: active, action: "reload" }));
+$("home").addEventListener("click", async () => {
+  await call("nexus_browser_history", { label: active, action: "home" });
+  await refresh();
+});
+
+$("more").addEventListener("click", () => {
+  const options = $("options");
+  options.hidden = !options.hidden;
+  $("more").setAttribute("aria-expanded", String(!options.hidden));
+});
+
+/* ── 自绘标题栏窗口控制 ── */
+$("win-min").addEventListener("click", () => call("nexus_browser_window_action", { action: "minimize" }));
+$("win-max").addEventListener("click", () => call("nexus_browser_window_action", { action: "maximize" }));
+$("win-close").addEventListener("click", () => call("nexus_browser_window_action", { action: "close" }));
+
+/* ── 缩放 ── */
+$("zoom-out").addEventListener("click", () => changeZoom(-0.1));
+$("zoom-in").addEventListener("click", () => changeZoom(0.1));
+$("zoom-level").addEventListener("click", () => changeZoom(null));
+// Ctrl + 滚轮缩放网页，和正常浏览器一致。
+document.addEventListener("wheel", (e) => {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  changeZoom(e.deltaY < 0 ? 0.1 : -0.1);
+}, { passive: false });
+
+/* ── 跳转系统默认浏览器 ── */
+$("open-external").addEventListener("click", () => {
+  const url = pageAddress();
+  if (/^https?:\/\//i.test(url)) void call("open_url", { url });
+});
+
+await Promise.all([
+  listen("nexus-browser-shortcut", ({ payload }) => runShortcut(payload, false)),
+  listen("nexus-browser-theme-changed", applyTheme),
+  listen("nexus-browser-tabs-changed", refresh),
+  listen("nexus-browser-error", ({ payload }) => status(String(payload?.message || payload))),
+]).catch((error) => status(String(error)));
+void applyTheme();
+void refresh();
+</script>
+</body>
+</html>

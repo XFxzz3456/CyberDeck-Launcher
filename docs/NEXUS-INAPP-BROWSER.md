@@ -7,16 +7,16 @@
 | 项 | 实现 |
 |---|---|
 | 窗口 | `nexus-browser`，1280×860，可缩放，**无系统装饰**；外壳自绘标题栏（`data-tauri-drag-region="deep"` 拖动 + 双击最大化），重复点击复用并开新标签 |
-| 外壳 | `nexus-shell` WebView（顶部 128px = 34 标题栏 + 30 标签栏 + 30 地址栏 + 内边距）加载 `public/nexus-shell-v3.html`：SVG 图标按钮、切角标签、锁形地址栏、发光强调线；样式全部走启动器主题变量，与主窗口同皮肤 |
-| 缩放 | 地址栏右侧 −/百分比/+ 控件，点百分比回 100%；Ctrl+滚轮同样缩放；范围 0.5x–2.0x，新标签继承当前值 |
-| 系统浏览器 | 地址栏「外链」图标按钮调 `open_url`，用当前地址在默认浏览器打开 |
-| 网页 | `nexus-tab-N` WebView（外壳下方）渲染 Nexus；每个标签独立 `data_directory`；**零 IPC 权限**（capability 按 webview 只授 `nexus-shell`） |
+| 外壳 | `nexus-shell` WebView（顶部 52px 单行工具栏）加载 `nexus-shell-v9.html`：导航、标签、地址栏、Edge 图标、更多操作与窗口控制；样式全部走启动器主题变量，与主窗口同皮肤 |
+| 缩放 | 更多操作内的 −/百分比/+ 控件，点百分比回 100%；Ctrl+滚轮同样缩放；范围 0.5x–2.0x，新标签继承当前值 |
+| 系统浏览器 | 右侧 Edge 图标按钮调 `open_url`，用当前地址在默认浏览器打开 |
+| 网页 | `nexus-tab-N` WebView（外壳下方）渲染 Nexus；网页标签共用持久化 `data_directory`；**零 IPC 权限**（capability 按 webview 只授 `nexus-shell`） |
 | 标签标题 | `on_document_title_changed` 回调把真实标题推给外壳；地址随导航更新 |
 | 皮肤同步 | 主窗口 `shellTheme.ts` 监听主题属性变化，把计算后的 CSS 变量推给主进程；外壳启动/收到事件时拉取快照套用。45 个变量白名单防 CSS 注入 |
 | 落地页 | `https://www.nexusmods.com/cyberpunk2077` |
 | Cloudflare | 网页 WebView 用标准 Edge UA（默认 WebView2 UA 会被 Cloudflare 判为机器人，验证页永远失败）；白名单放行 `challenges.cloudflare.com` 等验证域名 |
-| 缓存规避 | 外壳文件名带 `-v2`：WebView2 会缓存 `App` 协议资源，同名 HTML 更新后不重建 profile 就看不到新样式 |
-| 登录态 | 独立 `cyberdeck-data/EBWebView-Nexus` 用户数据目录；需在窗口内单独登录 Nexus 一次，之后 Cookie 会留在该目录复用。不能共用主窗口的 `EBWebView`——Tauri 会在 data_directory 下再建一层同名目录，两窗口抢同一物理目录会让第二个 WebView2 `build()` 报 `0x80070490` |
+| 外壳打包 | Vite 单独构建外壳入口，脚本通过同源静态文件加载，符合生产 CSP |
+| 登录态 | 所有网页标签复用原首个标签的 `cyberdeck-data/EBWebView-Nexus-v2/nexus-tab-1`，关闭窗口后保留 Cookie |
 | 站内导航 | 仅 `nexusmods.com` 与 `*.nexusmods.com` 放行；`about:` / `data:` / `blob:` 放行（WebView 内部页） |
 | 外部链接 | 交给系统浏览器（`explorer` 转交，与 `open_url` 同一条成熟路径），窗口留在 Nexus |
 | `nxm://` | 在导航处理器里拦截，转交 `lib.rs::intake_nxm`，**与协议拉起/单实例转交走同一收件箱与 `nxm-link` 事件**，解析与下载核心零改动 |
@@ -30,8 +30,8 @@
 ## 已知边界（2026-12-11 收尾版，未真机验收）
 
 1. **多 WebView 仍是 unstable API**：`Window::add_child` 已编译通过、真机可创建窗口并加载 Nexus（2026-12-11 验证），但 API 仍标 unstable，Tauri 升级需回归。
-2. **标签切换焦点**：`activate_tab` 切完会立刻 `relayout` 强制重绘；Webview2 合成层的实际表现仍需真机确认。
-3. **窗口缩放**：`nexus_browser_relayout` 命令已实现，外壳 resize 时调用；布局是否正确需真机确认。
+2. **标签切换**：原生端记录实际活动标签。关闭活动标签会切换到相邻标签，关闭最后一页会关闭窗口。
+3. **窗口缩放**：原生窗口的尺寸和 DPI 事件驱动布局，物理像素换算成逻辑像素后分配给外壳和网页。
 4. **皮肤同步时机**：主窗口用 MutationObserver + 150ms debounce 推快照；外壳首次挂载时拉取，之后靠事件实时刷新。首次打开若主窗口尚未推过快照，外壳用内置 NCPD 默认值兜底。
 5. **P0 验证未做**：简报（`D:\用户\工作区（WorkBuddy）\内置浏览器外壳技术方案简报.md`）建议先做最小 demo 验证 `add_child` 在本机可用——本框架直接落地，若真机失败需退回单窗口方案。
 

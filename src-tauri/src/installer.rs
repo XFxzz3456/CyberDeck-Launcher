@@ -2369,12 +2369,10 @@ pub fn all_conflicts(mods: &[ModEntry]) -> Vec<ConflictInfo> {
 /// the conflict counter useful before deployment: the deploy command still does
 /// the authoritative preflight, but the UI can show the collision in advance.
 pub fn staged_conflicts(mods: &[ModEntry]) -> Vec<ConflictInfo> {
-    let mut owners: HashMap<String, (&ModEntry, &str)> = HashMap::new();
+    let mut owners: HashMap<String, Vec<&ModEntry>> = HashMap::new();
     for entry in mods.iter().filter(|entry| entry.enabled) {
         for file in &entry.deployed_files {
-            owners
-                .entry(file.relative_path.to_ascii_lowercase())
-                .or_insert((entry, file.relative_path.as_str()));
+            owners.entry(file.relative_path.to_ascii_lowercase()).or_default().push(entry);
         }
     }
 
@@ -2390,13 +2388,12 @@ pub fn staged_conflicts(mods: &[ModEntry]) -> Vec<ConflictInfo> {
             entry.planned_files.clone()
         };
         for relative in planned {
-            if let Some((other, _)) = owners.get(&relative.to_ascii_lowercase()) {
-                // 汉化包覆盖父级文件是设计内的行为，不是冲突。
-                if is_parent_child(&parents, &entry.id, &other.id) {
-                    continue;
-                }
+            let previous = owners.entry(relative.to_ascii_lowercase()).or_default();
+            for other in previous.iter().filter(|other| {
+                other.id != entry.id && !is_parent_child(&parents, &entry.id, &other.id)
+            }) {
                 conflicts.push(ConflictInfo {
-                    target: relative,
+                    target: relative.clone(),
                     mod_id: entry.id.clone(),
                     mod_name: entry.name.clone(),
                     other_mod_id: Some(other.id.clone()),
@@ -2404,6 +2401,9 @@ pub fn staged_conflicts(mods: &[ModEntry]) -> Vec<ConflictInfo> {
                     kind: "managed".to_string(),
                     pending: true,
                 });
+            }
+            if !previous.iter().any(|other| other.id == entry.id) {
+                previous.push(entry);
             }
         }
     }
@@ -2462,17 +2462,12 @@ fn remove_deployed_file(
             target.display()
         ));
     }
-    if !target.exists() && fs::symlink_metadata(&target).is_err() {
-        return Err(format!(
-            "部署清单中的文件已不存在：{}",
-            file.relative_path
-        ));
-    }
-    let symlink_meta = fs::symlink_metadata(&target).ok();
-    let is_symlink = symlink_meta
-        .as_ref()
-        .map(|meta| meta.file_type().is_symlink())
-        .unwrap_or(false);
+    let metadata = match fs::symlink_metadata(&target) {
+        Ok(metadata) => metadata,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(err) => return Err(format!("无法检查 {}：{err}", target.display())),
+    };
+    let is_symlink = metadata.file_type().is_symlink();
     if !is_symlink && file.link_type == LinkType::HardLink && !trust_manifest {
         let source = PathBuf::from(&file.source);
         // 比 inode 是最硬的证据：暂存副本与落地文件必须是同一个文件对象。
@@ -2644,12 +2639,6 @@ fn purge_links(entry: &ModEntry, game_root: &Path) -> Vec<String> {
         entry.origin == "adopted" && !Path::new(&entry.staging_path).is_dir();
     let mut notes = Vec::new();
     for file in entry.deployed_files.iter().rev() {
-        let already_gone = safe_join(game_root, &file.relative_path)
-            .map(|target| !target.exists() && fs::symlink_metadata(&target).is_err())
-            .unwrap_or(false);
-        if already_gone {
-            continue;
-        }
         if let Err(reason) = remove_deployed_file(file, game_root, trust_manifest) {
             notes.push(reason);
         }

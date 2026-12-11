@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CheckCircle2,
   CircleDashed,
@@ -112,6 +112,7 @@ export function DownloadsView({
   updatePaused = false,
   onToggleUpdatePause,
   onCancelUpdates,
+  localTasks,
 }: {
   onNavigateDiscover?: () => void;
   /** Nexus 鉴权失败时的一键出口：跳到「设置 → 工具插件 → Nexus Mods」。 */
@@ -133,6 +134,7 @@ export function DownloadsView({
   updatePaused?: boolean;
   onToggleUpdatePause?: (paused: boolean) => void;
   onCancelUpdates?: () => void;
+  localTasks?: ReactNode;
 }) {
   const [tasks, setTasks] = useState<DownloadTask[]>([]);
   const [dir, setDir] = useState<string | null>(null);
@@ -411,6 +413,8 @@ export function DownloadsView({
           <Badge tone="yellow">{t("downloads.activeBadge", { count: running.length })}</Badge>
         ) : null}
       </header>
+
+      {localTasks}
 
       {/* 全局操作条：对整个队列做的事放最上面，一眼能找到。 */}
       <div className="downloads-actions" role="toolbar" aria-label={t("downloads.actionsAria")}>

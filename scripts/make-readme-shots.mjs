@@ -427,6 +427,8 @@ await scene(browser, "task-center.png", { theme: "ncpd" }, async (p) => {
   await runImport(p, ["Hardcore2077-0.7.1.zip", "DogtownVibes-1.0.3.zip"]);
   await waitImportDone(p);
   await p.locator(".modal-foot .btn-ghost").first().click({ timeout: 6000 });
+  await p.getByRole("button", { name: "下载中心", exact: true }).click();
+  await p.getByRole("button", { name: "展开面板" }).click();
   await p.locator(".task-center").first().waitFor({ timeout: 8000 });
   await p.waitForTimeout(500);
   return shotClip(p, ".task-center", "task-center.png", 0);

@@ -20,8 +20,8 @@ use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 use tauri::{
-    webview::WebviewBuilder, AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl,
-    Window, WindowBuilder,
+    webview::{NewWindowResponse, WebviewBuilder}, AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl,
+    Webview, Window, WindowBuilder, WindowEvent,
 };
 
 use crate::schema::{AppResult, CommandError};
@@ -32,13 +32,16 @@ pub const WINDOW_LABEL: &str = "nexus-browser";
 pub const SHELL_LABEL: &str = "nexus-shell";
 /// 标签 WebView 前缀，序号由 TAB_SEQ 生成。
 pub const TAB_PREFIX: &str = "nexus-tab-";
-/// 外壳高度（逻辑像素）：标题栏 36 + 标签栏 30 + 地址栏 30 + 内边距。
-pub const SHELL_HEIGHT: f64 = 128.0;
+/// 单行浏览器工具栏的高度（逻辑像素）。
+pub const SHELL_HEIGHT: f64 = 52.0;
 /// 默认落地页。
 pub const NEXUS_HOME: &str = "https://www.nexusmods.com/cyberpunk2077";
 /// 标准 Edge UA。WebView2 默认 UA 含 `HeadlessChrome` / 无完整 Accept 头，
 /// 会被 Cloudflare 判为机器人，验证页直接失败。这里伪装成正常 Edge 浏览器。
 pub const BROWSER_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0";
+
+pub static TAB_OPERATIONS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static ACTIVE_TAB: Mutex<Option<String>> = Mutex::new(None);
 
 static TAB_SEQ: AtomicUsize = AtomicUsize::new(0);
 
@@ -90,6 +93,7 @@ pub struct BrowserTab {
     pub title: String,
     pub url: String,
     pub active: bool,
+    pub zoom: f64,
 }
 
 /// 允许在窗口内停留的站点：nexusmods.com 及其子域。
@@ -128,7 +132,7 @@ pub fn is_internal_scheme(url: &tauri::Url) -> bool {
 /// 带 `-v2` 后缀：UA 与导航白名单改动后，旧 profile 里缓存的 Cloudflare
 /// 失败页会被 WebView2 复用，导致改了代码仍看到同样的验证失败。换目录强制全新开始。
 pub fn nexus_profile_dir(data_dir: &Path) -> PathBuf {
-    data_dir.join("EBWebView-Nexus-v2")
+    data_dir.join("EBWebView-Nexus-v2").join("nexus-tab-1")
 }
 
 /// 外壳 WebView 的数据目录（与网页 WebView 分开，避免配置冲突）。
@@ -187,21 +191,83 @@ fn safe_initial_url(raw: &str) -> AppResult<tauri::Url> {
     Ok(url)
 }
 
-/// 导航回调：nxm 投递收件箱、站内放行、外站交系统浏览器、危险 scheme 丢弃。
-fn navigation_handler(handle: AppHandle) -> impl Fn(&tauri::Url) -> bool + Send + 'static {
-    move |url| {
-        if url.scheme() == "nxm" {
-            crate::intake_nxm(&handle, &[url.to_string()]);
-            return false;
-        }
-        if is_allowed_host(&url) || is_internal_scheme(&url) {
-            return true;
-        }
-        if is_external_link(&url) {
-            let _ = crate::open_via_explorer(url.as_str());
-        }
-        false
+fn tabs_changed(app: &AppHandle) {
+    let _ = app.emit_to(SHELL_LABEL, TAB_CHANGED_EVENT, ());
+}
+
+fn handle_link(app: &AppHandle, url: &tauri::Url) {
+    if url.scheme() == "nxm" {
+        crate::intake_nxm(app, &[url.to_string()]);
+    } else if is_external_link(url) {
+        let _ = crate::open_via_explorer(url.as_str());
     }
+}
+
+fn logical_size(window: &Window) -> AppResult<LogicalSize<f64>> {
+    let failed = |err: tauri::Error| CommandError::new("NEXUS_WINDOW_FAILED", err.to_string());
+    let scale = window.scale_factor().map_err(failed)?;
+    Ok(window.inner_size().map_err(failed)?.to_logical(scale))
+}
+
+fn require_tab(app: &AppHandle, label: &str) -> AppResult<Webview> {
+    app.get_webview(label)
+        .filter(|webview| label.starts_with(TAB_PREFIX) && webview.window().label() == WINDOW_LABEL)
+        .ok_or_else(|| CommandError::new("NEXUS_TAB_MISSING", "标签不存在"))
+}
+
+#[cfg(windows)]
+fn install_browser_shortcuts(webview: &Webview, app: AppHandle) {
+    use webview2_com::{
+        AcceleratorKeyPressedEventHandler,
+        Microsoft::Web::WebView2::Win32::{
+            COREWEBVIEW2_KEY_EVENT_KIND, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN,
+        },
+    };
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+        GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT, VK_TAB,
+    };
+
+    let _ = webview.with_webview(move |platform| {
+        let handler = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, event| {
+            let Some(event) = event else { return Ok(()) };
+            let mut kind = COREWEBVIEW2_KEY_EVENT_KIND::default();
+            let mut key = 0;
+            // WebView2 calls the handler on the Windows UI thread with live event arguments.
+            let action = unsafe {
+                event.KeyEventKind(&mut kind)?;
+                event.VirtualKey(&mut key)?;
+                if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN
+                    || GetKeyState(i32::from(VK_CONTROL)) >= 0
+                    || GetKeyState(i32::from(VK_MENU)) < 0
+                {
+                    return Ok(());
+                }
+                let shift = GetKeyState(i32::from(VK_SHIFT)) < 0;
+                let action = match (key, shift) {
+                    (0x4c, false) => "address",
+                    (0x57, false) => "close",
+                    (key, false) if key == u32::from(VK_TAB) => "next",
+                    (key, true) if key == u32::from(VK_TAB) => "previous",
+                    _ => return Ok(()),
+                };
+                event.SetHandled(true)?;
+                action
+            };
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                if action == "address" {
+                    if let Some(shell) = app.get_webview(SHELL_LABEL) {
+                        let _ = shell.set_focus();
+                    }
+                }
+                let _ = app.emit_to(SHELL_LABEL, "nexus-browser-shortcut", action);
+            });
+            Ok(())
+        }));
+        let mut token = 0;
+        // The controller holds the callback for that tab's lifetime.
+        let _ = unsafe { platform.controller().add_AcceleratorKeyPressed(&handler, &mut token) };
+    });
 }
 
 /// 在窗口里新建一个网页 WebView 标签。
@@ -212,48 +278,84 @@ fn add_tab(app: &AppHandle, data_dir: &Path, url: tauri::Url) -> AppResult<Strin
         .get_window(WINDOW_LABEL)
         .ok_or_else(|| CommandError::new("NEXUS_WINDOW_MISSING", "浏览窗口不存在".to_string()))?;
     let label = next_tab_label();
-    let size = window
-        .inner_size()
-        .map_err(|err| CommandError::new("NEXUS_WINDOW_FAILED", err.to_string()))?;
-    let profile = nexus_profile_dir(data_dir).join(&label);
+    let size = logical_size(&window)?;
+    let previous = ACTIVE_TAB.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let zoom = previous.as_deref().map(zoom_of).unwrap_or(1.0);
     let nav_handle = app.clone();
-    let title_handle = app.clone();
-    let meta_label = label.clone();
-    let title_label = label.clone();
-    {
-        let mut meta = tab_meta().lock().unwrap_or_else(|e| e.into_inner());
-        meta.insert(label.clone(), ("Nexus".to_string(), url.to_string()));
-    }
+    let popup_handle = app.clone();
+    let popup_label = label.clone();
+    let popup_data_dir = data_dir.to_path_buf();
+    let home = url.to_string();
+    tab_meta().lock().unwrap_or_else(|e| e.into_inner())
+        .insert(label.clone(), ("Nexus".to_string(), home));
 
-    let _ = window.add_child(
+    let child = window.add_child(
         WebviewBuilder::new(&label, WebviewUrl::External(url))
             .user_agent(BROWSER_UA)
-            .data_directory(profile)
+            .data_directory(nexus_profile_dir(data_dir))
             .on_navigation(move |url| {
                 if is_allowed_host(url) || is_internal_scheme(url) {
-                    let mut meta = tab_meta().lock().unwrap_or_else(|e| e.into_inner());
-                    if let Some(entry) = meta.get_mut(&meta_label) {
-                        entry.1 = url.to_string();
-                    }
-                    drop(meta);
-                    let _ = nav_handle.emit(TAB_CHANGED_EVENT, ());
+                    return true;
                 }
-                navigation_handler(nav_handle.clone())(url)
+                handle_link(&nav_handle, url);
+                false
             })
-            .on_document_title_changed(move |_webview, title| {
+            .on_new_window(move |url, _features| {
+                let handle = popup_handle.clone();
+                let data_dir = popup_data_dir.clone();
+                let opener = popup_label.clone();
+                tauri::async_runtime::spawn(async move {
+                    if is_allowed_host(&url) {
+                        let _operation = TAB_OPERATIONS.lock().await;
+                        if require_tab(&handle, &opener).is_ok() {
+                            if let Err(err) = add_tab(&handle, &data_dir, url) {
+                                let _ = handle.emit_to(SHELL_LABEL, "nexus-browser-error", err);
+                            }
+                        }
+                    } else {
+                        handle_link(&handle, &url);
+                    }
+                });
+                NewWindowResponse::Deny
+            })
+            .on_page_load(|webview, payload| {
                 let mut meta = tab_meta().lock().unwrap_or_else(|e| e.into_inner());
-                if let Some(entry) = meta.get_mut(&title_label) {
+                if let Some(entry) = meta.get_mut(webview.label()) {
+                    entry.1 = payload.url().to_string();
+                }
+                drop(meta);
+                tabs_changed(webview.app_handle());
+            })
+            .on_document_title_changed(|webview, title| {
+                let mut meta = tab_meta().lock().unwrap_or_else(|e| e.into_inner());
+                if let Some(entry) = meta.get_mut(webview.label()) {
                     entry.0 = title;
                 }
                 drop(meta);
-                let _ = title_handle.emit(TAB_CHANGED_EVENT, ());
+                tabs_changed(webview.app_handle());
             }),
         LogicalPosition::new(0.0, SHELL_HEIGHT),
-        LogicalSize::new(size.width as f64, (size.height as f64 - SHELL_HEIGHT).max(200.0)),
+        LogicalSize::new(size.width, (size.height - SHELL_HEIGHT).max(0.0)),
     );
-    // auto_resize 会铺满整个窗口（含外壳区），这里不用；窗口 resize 时由
-    // nexus_browser_layout 命令手动调整位置/尺寸。
-    Ok(label)
+    let result = match child {
+        Ok(webview) => {
+            #[cfg(windows)]
+            install_browser_shortcuts(&webview, app.clone());
+            let result = set_zoom(app, &label, zoom).and_then(|_| activate_tab(app, &label, true));
+            if result.is_err() {
+                let _ = webview.close();
+                if let Some(previous) = previous {
+                    let _ = activate_tab(app, &previous, true);
+                }
+            }
+            result
+        }
+        Err(err) => Err(CommandError::new("NEXUS_TAB_FAILED", err.to_string())),
+    };
+    if result.is_err() {
+        forget_tab(&label);
+    }
+    result.map(|_| label)
 }
 
 /// 打开（或聚焦）内置浏览器窗口。
@@ -275,6 +377,7 @@ pub fn open(app: &AppHandle, data_dir: &Path, mod_id: Option<u64>, file_id: Opti
         .min_inner_size(900.0, 620.0)
         .center()
         .resizable(true)
+        .visible(false)
         // 关掉 Windows 系统标题栏：外壳 HTML 自绘标题栏（与主窗口同款），
         // 拖动/双击最大化由 data-tauri-drag-region 交给 Tauri drag.js。
         .decorations(false)
@@ -283,19 +386,34 @@ pub fn open(app: &AppHandle, data_dir: &Path, mod_id: Option<u64>, file_id: Opti
             CommandError::new("NEXUS_WINDOW_FAILED", format!("无法创建浏览窗口：{err}"))
         })?;
 
-    // 外壳 WebView：本地 HTML，顶部固定高度。与网页 WebView 用不同 data_directory。
-    window
-        .add_child(
-            WebviewBuilder::new(SHELL_LABEL, WebviewUrl::App("nexus-shell-v3.html".into()))
-                .data_directory(shell_profile_dir(data_dir)),
+    let resize_handle = app.clone();
+    window.on_window_event(move |event| {
+        if matches!(event, WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. }) {
+            let _ = relayout(&resize_handle);
+        } else if matches!(event, WindowEvent::Destroyed) {
+            ACTIVE_TAB.lock().unwrap_or_else(|e| e.into_inner()).take();
+            tab_meta().lock().unwrap_or_else(|e| e.into_inner()).clear();
+            tab_zooms().lock().unwrap_or_else(|e| e.into_inner()).clear();
+        }
+    });
+    let result = (|| {
+        let size = logical_size(&window)?;
+        window.add_child(
+            WebviewBuilder::new(SHELL_LABEL, WebviewUrl::App("nexus-shell-v9.html".into()))
+                .data_directory(shell_profile_dir(data_dir))
+                .on_navigation(|url| matches!(url.scheme(), "tauri" | "http" | "https")
+                    && matches!(url.host_str(), Some("tauri.localhost" | "tauri" | "localhost"))
+                    && url.path() == "/nexus-shell-v9.html"),
             LogicalPosition::new(0.0, 0.0),
-            LogicalSize::new(1280.0, SHELL_HEIGHT),
-        )
-        .map_err(|err| CommandError::new("NEXUS_WINDOW_FAILED", err.to_string()))?;
-
-    add_tab(app, data_dir, home)?;
-    window.show().map_err(|err| CommandError::new("NEXUS_WINDOW_FAILED", err.to_string()))?;
-    Ok(())
+            LogicalSize::new(size.width, SHELL_HEIGHT),
+        ).map_err(|err| CommandError::new("NEXUS_WINDOW_FAILED", err.to_string()))?;
+        add_tab(app, data_dir, home)?;
+        window.show().map_err(|err| CommandError::new("NEXUS_WINDOW_FAILED", err.to_string()))
+    })();
+    if result.is_err() {
+        let _ = window.close();
+    }
+    result
 }
 
 /// 列出当前所有标签（外壳首次挂载时拉取）。
@@ -304,19 +422,23 @@ pub fn list_tabs(app: &AppHandle) -> AppResult<Vec<BrowserTab>> {
         .get_window(WINDOW_LABEL)
         .ok_or_else(|| CommandError::new("NEXUS_WINDOW_MISSING", "浏览窗口不存在".to_string()))?;
     let labels = tab_labels(&window);
-    let active = labels.last().cloned().unwrap_or_default();
-    let meta = tab_meta().lock().unwrap_or_else(|e| e.into_inner());
+    let active = ACTIVE_TAB.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let meta = tab_meta().lock().unwrap_or_else(|e| e.into_inner()).clone();
     let mut out = Vec::with_capacity(labels.len());
     for label in labels {
-        let (title, url) = meta
+        let (title, observed_url) = meta
             .get(&label)
             .cloned()
             .unwrap_or_else(|| ("Nexus".to_string(), NEXUS_HOME.to_string()));
+        let url = require_tab(app, &label).ok().and_then(|webview| webview.url().ok())
+            .filter(|url| is_external_link(url)).map(|url| url.to_string())
+            .unwrap_or(observed_url);
         out.push(BrowserTab {
             title,
             url,
             label: label.clone(),
-            active: label == active,
+            active: active.as_deref() == Some(label.as_str()),
+            zoom: zoom_of(&label),
         });
     }
     Ok(out)
@@ -327,62 +449,58 @@ pub fn new_tab(app: &AppHandle, data_dir: &Path, url: &str) -> AppResult<String>
     add_tab(app, data_dir, safe_initial_url(url)?)
 }
 
-/// 外壳命令：关闭标签。
-pub fn close_tab(app: &AppHandle, label: &str) -> AppResult<()> {
-    let window = app
-        .get_window(WINDOW_LABEL)
-        .ok_or_else(|| CommandError::new("NEXUS_WINDOW_MISSING", "浏览窗口不存在".to_string()))?;
-    let webview = window
-        .webviews()
-        .into_iter()
-        .find(|w| w.label() == label)
-        .ok_or_else(|| CommandError::new("NEXUS_TAB_MISSING", "标签不存在".to_string()))?;
-    webview
-        .close()
-        .map_err(|err| CommandError::new("NEXUS_TAB_FAILED", err.to_string()))?;
-    let mut meta = tab_meta().lock().unwrap_or_else(|e| e.into_inner());
-    meta.remove(label);
+fn forget_tab(label: &str) {
+    tab_meta().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+    tab_zooms().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+}
+
+/// 关闭活动标签后选中邻近标签。最后一个标签关闭整个窗口。
+pub fn close_tab(app: &AppHandle, label: &str, focus_page: bool) -> AppResult<()> {
+    let webview = require_tab(app, label)?;
+    let window = webview.window();
+    let labels = tab_labels(&window);
+    let index = labels.iter().position(|candidate| candidate == label)
+        .ok_or_else(|| CommandError::new("NEXUS_TAB_MISSING", "标签不存在"))?;
+    if labels.len() == 1 {
+        return window_action(app, "close");
+    }
+    let was_active = ACTIVE_TAB.lock().unwrap_or_else(|e| e.into_inner()).as_deref() == Some(label);
+    if was_active {
+        let next = labels.get(index + 1).unwrap_or(&labels[index.saturating_sub(1)]);
+        activate_tab(app, next, focus_page)?;
+    }
+    if let Err(err) = webview.close() {
+        if was_active {
+            let _ = activate_tab(app, label, focus_page);
+        }
+        return Err(CommandError::new("NEXUS_TAB_FAILED", err.to_string()));
+    }
+    forget_tab(label);
+    tabs_changed(app);
     Ok(())
 }
 
 /// 外壳命令：切换活动标签（其余隐藏）。
-pub fn activate_tab(app: &AppHandle, label: &str) -> AppResult<()> {
-    let window = app
-        .get_window(WINDOW_LABEL)
-        .ok_or_else(|| CommandError::new("NEXUS_WINDOW_MISSING", "浏览窗口不存在".to_string()))?;
-    let mut found = false;
-    for webview in window.webviews() {
-        if !webview.label().starts_with(TAB_PREFIX) {
-            continue;
-        }
-        let active = webview.label() == label;
-        if active {
-            let _ = webview.show();
-            let _ = webview.set_focus();
-            found = true;
-        } else {
-            let _ = webview.hide();
+pub fn activate_tab(app: &AppHandle, label: &str, focus_page: bool) -> AppResult<()> {
+    let target = require_tab(app, label)?;
+    let failed = |err: tauri::Error| CommandError::new("NEXUS_TAB_FAILED", err.to_string());
+    target.show().map_err(failed)?;
+    for webview in target.window().webviews() {
+        if webview.label().starts_with(TAB_PREFIX) && webview.label() != label {
+            webview.hide().map_err(failed)?;
         }
     }
-    if !found {
-        return Err(CommandError::new("NEXUS_TAB_MISSING", "标签不存在".to_string()));
+    *ACTIVE_TAB.lock().unwrap_or_else(|e| e.into_inner()) = Some(label.to_string());
+    if focus_page {
+        let _ = target.set_focus();
     }
-    // hide/show 切换后 WebView2 的合成层尺寸可能停留在旧值；重新设一遍
-    // 位置/尺寸强制重绘，避免切标签后出现空白或错位的画面。
-    let _ = relayout(app);
+    tabs_changed(app);
     Ok(())
 }
 
 /// 外壳命令：导航当前活动标签。
 pub fn navigate(app: &AppHandle, label: &str, url: &str) -> AppResult<()> {
-    let window = app
-        .get_window(WINDOW_LABEL)
-        .ok_or_else(|| CommandError::new("NEXUS_WINDOW_MISSING", "浏览窗口不存在".to_string()))?;
-    let webview = window
-        .webviews()
-        .into_iter()
-        .find(|w| w.label() == label)
-        .ok_or_else(|| CommandError::new("NEXUS_TAB_MISSING", "标签不存在".to_string()))?;
+    let webview = require_tab(app, label)?;
     webview
         .navigate(safe_initial_url(url)?)
         .map_err(|err| CommandError::new("NEXUS_NAV_FAILED", err.to_string()))
@@ -390,14 +508,7 @@ pub fn navigate(app: &AppHandle, label: &str, url: &str) -> AppResult<()> {
 
 /// 外壳命令：后退/前进/刷新/主页（用 WebView eval 走 history）。
 pub fn history_action(app: &AppHandle, label: &str, action: &str) -> AppResult<()> {
-    let window = app
-        .get_window(WINDOW_LABEL)
-        .ok_or_else(|| CommandError::new("NEXUS_WINDOW_MISSING", "浏览窗口不存在".to_string()))?;
-    let webview = window
-        .webviews()
-        .into_iter()
-        .find(|w| w.label() == label)
-        .ok_or_else(|| CommandError::new("NEXUS_TAB_MISSING", "标签不存在".to_string()))?;
+    let webview = require_tab(app, label)?;
     let script = match action {
         "back" => "history.back()",
         "forward" => "history.forward()",
@@ -420,16 +531,14 @@ pub fn relayout(app: &AppHandle) -> AppResult<()> {
     let window = app
         .get_window(WINDOW_LABEL)
         .ok_or_else(|| CommandError::new("NEXUS_WINDOW_MISSING", "浏览窗口不存在".to_string()))?;
-    let size = window
-        .inner_size()
-        .map_err(|err| CommandError::new("NEXUS_WINDOW_FAILED", err.to_string()))?;
-    let body_h = (size.height as f64 - SHELL_HEIGHT).max(200.0);
+    let size = logical_size(&window)?;
+    let body_h = (size.height - SHELL_HEIGHT).max(0.0);
     for webview in window.webviews() {
         if webview.label() == SHELL_LABEL {
-            let _ = webview.set_size(LogicalSize::new(size.width as f64, SHELL_HEIGHT));
+            let _ = webview.set_size(LogicalSize::new(size.width, SHELL_HEIGHT));
         } else if webview.label().starts_with(TAB_PREFIX) {
             let _ = webview.set_position(LogicalPosition::new(0.0, SHELL_HEIGHT));
-            let _ = webview.set_size(LogicalSize::new(size.width as f64, body_h));
+            let _ = webview.set_size(LogicalSize::new(size.width, body_h));
         }
     }
     Ok(())
@@ -491,14 +600,7 @@ fn clamp_zoom(factor: f64) -> f64 {
 /// 设置标签缩放（0.5–2.0）。新标签继承当前缩放值，避免每次开标签都回到 100%。
 pub fn set_zoom(app: &AppHandle, label: &str, factor: f64) -> AppResult<f64> {
     let factor = clamp_zoom(factor);
-    let window = app
-        .get_window(WINDOW_LABEL)
-        .ok_or_else(|| CommandError::new("NEXUS_WINDOW_MISSING", "浏览窗口不存在".to_string()))?;
-    let webview = window
-        .webviews()
-        .into_iter()
-        .find(|w| w.label() == label)
-        .ok_or_else(|| CommandError::new("NEXUS_TAB_MISSING", "标签不存在".to_string()))?;
+    let webview = require_tab(app, label)?;
     webview
         .set_zoom(factor)
         .map_err(|err| CommandError::new("NEXUS_ZOOM_FAILED", err.to_string()))?;
@@ -556,7 +658,7 @@ mod tests {
     fn nexus_profile_is_separate_from_main_webview_profile() {
         let dir = std::path::Path::new("cyberdeck-data");
         let nexus = nexus_profile_dir(dir);
-        assert_eq!(nexus, dir.join("EBWebView-Nexus-v2"));
+        assert_eq!(nexus, dir.join("EBWebView-Nexus-v2").join("nexus-tab-1"));
         assert_ne!(nexus, dir.join("EBWebView"));
         assert_ne!(shell_profile_dir(dir), nexus);
     }

@@ -710,7 +710,7 @@ checksum = "914a755b7c2d4af2bdcff7ce1739e2db9a1b81a9b07123d8015786ae03c0980d"
 
 [[package]]
 name = "cyberdeck-launcher"
-version = "1.10.1"
+version = "1.10.2"
 dependencies = [
  "chrono",
  "image",
@@ -732,6 +732,7 @@ dependencies = [
  "toml 0.8.2",
  "uuid",
  "walkdir",
+ "webview2-com",
  "windows-sys 0.59.0",
  "winreg 0.55.0",
  "zip 2.6.1",

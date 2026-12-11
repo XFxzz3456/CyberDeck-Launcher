@@ -35,6 +35,7 @@ interface DeepScanState {
   overlap: string[];
   truncated: boolean;
   totalOverlap: number;
+  compared: number;
   errors: string[];
 }
 
@@ -85,8 +86,8 @@ export function ConflictCenter({
 }) {
   const groups = useMemo(() => groupConflicts(conflicts), [conflicts]);
   const targets = new Set(conflicts.map((conflict) => conflict.target.toLowerCase())).size;
-  const pending = conflicts.filter((conflict) => conflict.pending).length;
-  const live = conflicts.length - pending;
+  const pending = groups.filter((group) => group.pending).length;
+  const live = groups.length - pending;
 
   const [deepScans, setDeepScans] = useState<Record<string, DeepScanState>>({});
   /** 待确认的禁用目标：用户确认前不真正改动任何模组的启用状态。 */
@@ -102,16 +103,10 @@ export function ConflictCenter({
    */
   const runDeepScan = async (group: Group) => {
     const key = `${group.target.toLowerCase()}|${group.pending ? "pending" : "live"}`;
-    const refs: DeepScanRef[] = [];
-    for (const conflict of group.conflicts) {
-      refs.push({ modId: conflict.modId, target: group.target });
-      if (conflict.otherModId) {
-        refs.push({ modId: conflict.otherModId, target: group.target });
-      } else {
-        // 未受管文件（游戏目录里手动放的），modId 传 null 让后端解析。
-        refs.push({ modId: null, target: group.target });
-      }
-    }
+    const modIds = new Set(group.conflicts.flatMap((conflict) => [conflict.modId, conflict.otherModId]));
+    const refs: DeepScanRef[] = [...modIds].map((modId) => ({
+      modId: modId ?? null, target: group.target,
+    }));
     setDeepScans((current) => ({
       ...current,
       [key]: {
@@ -120,47 +115,42 @@ export function ConflictCenter({
         overlap: [],
         truncated: false,
         totalOverlap: 0,
+        compared: 0,
         errors: [],
       },
     }));
     try {
       const paths = await api.resolveDeepScanPaths(refs);
       const errors: string[] = [];
-      const existing: string[] = [];
+      const existing = new Map<string, string>();
       paths.forEach((path, index) => {
-        if (path) existing.push(path);
-        else
-          errors.push(
-            t("conflict.archiveNotFound", { modId: refs[index].modId ?? t("conflict.unmanagedDir") }),
-          );
-      });
-      if (existing.length === 0) {
-        setDeepScans((current) => ({
-          ...current,
-          [key]: { busy: false, scanned: true, overlap: [], truncated: false, totalOverlap: 0, errors },
+        if (path) existing.set(path.replaceAll("\\", "/").toLowerCase(), path);
+        else errors.push(t("conflict.archiveNotFound", {
+          modId: refs[index].modId ?? t("conflict.unmanagedDir"),
         }));
-        return;
-      }
-      const report = await api.scanArchiveDeep(existing);
-      const okLists: string[][] = [];
-      for (const result of report.results) {
-        if (result.error && result.error.code) {
-          errors.push(`${result.error.message}`);
+      });
+      const results = existing.size >= 2
+        ? (await api.scanArchiveDeep([...existing.values()])).results
+        : [];
+      const occurrences = new Map<string, number>();
+      let compared = 0;
+      for (const result of results) {
+        if (result.error?.code) {
+          errors.push(result.error.message);
         } else if (result.resources) {
-          okLists.push(result.resources);
+          compared += 1;
+          for (const resource of new Set(result.resources)) {
+            occurrences.set(resource, (occurrences.get(resource) ?? 0) + 1);
+          }
         }
       }
-      // 交集：以第一个成功清单为基准，逐个过滤。
-      let overlap: string[] = [];
-      if (okLists.length >= 2) {
-        overlap = okLists[0].filter((item) => okLists.every((list) => list.includes(item)));
-      }
-      const truncated = report.results.some((result) => result.truncated);
-      const totalOverlap = overlap.length;
-      overlap = overlap.slice(0, DEEPSCAN_DISPLAY_LIMIT);
+      const matches = [...occurrences].filter(([, count]) => count >= 2).map(([name]) => name);
+      const truncated = results.some((result) => result.truncated);
+      const totalOverlap = matches.length;
+      const overlap = matches.slice(0, DEEPSCAN_DISPLAY_LIMIT);
       setDeepScans((current) => ({
         ...current,
-        [key]: { busy: false, scanned: true, overlap, truncated, totalOverlap, errors },
+        [key]: { busy: false, scanned: true, overlap, truncated, totalOverlap, compared, errors },
       }));
     } catch (error) {
       // WOLVENKIT_NOT_CONFIGURED 等整体性错误直接走全局错误提示。
@@ -177,7 +167,6 @@ export function ConflictCenter({
     <Modal
       open={open}
       title={targets > 0 ? t("conflict.titleCount", { count: targets }) : t("conflict.title")}
-      eyebrow="// CONFLICT MATRIX / ONE OWNER PER TARGET"
       onClose={onClose}
       width={760}
       footer={
@@ -209,15 +198,6 @@ export function ConflictCenter({
         </div>
       </div>
 
-      <div className="conflict-center-note">
-        <ShieldAlert size={15} />
-        <p>
-          {t("conflict.noteA")}
-          <strong>{t("conflict.noteStrong")}</strong>
-          {t("conflict.noteB")}
-        </p>
-      </div>
-
       {groups.length === 0 ? (
         <div className="conflict-center-empty">
           <ShieldAlert size={22} />
@@ -226,206 +206,108 @@ export function ConflictCenter({
         </div>
       ) : (
         <div className="conflict-center-list">
-          {groups.map((group) => (
-            <div
-              key={`${group.target}-${group.pending}`}
-              className={`conflict-group ${group.pending ? "pending" : "live"}`}
-            >
-              <div className="conflict-group-head">
-                <code>{group.target}</code>
-                <Badge tone={group.pending ? "yellow" : "red"}>
-                  {group.pending ? t("conflict.badgePending") : t("conflict.badgeLive")}
-                </Badge>
-                {group.target.toLowerCase().endsWith(".archive") ? (
-                  (() => {
-                    const key = `${group.target.toLowerCase()}|${group.pending ? "pending" : "live"}`;
-                    const scan = deepScans[key];
-                    return (
-                      <button
-                        className="btn btn-ghost btn-sm conflict-deepscan-btn"
-                        onClick={() => void runDeepScan(group)}
-                        disabled={scan?.busy ?? false}
-                        title={t("conflict.deepScanTitle")}
-                      >
-                        {scan?.busy ? <Spinner size={12} /> : <Microscope size={12} />}
-                        {scan?.busy ? t("conflict.scanning") : t("conflict.deepScan")}
-                      </button>
-                    );
-                  })()
-                ) : null}
-              </div>
-              {(() => {
-                const key = `${group.target.toLowerCase()}|${group.pending ? "pending" : "live"}`;
-                const scan = deepScans[key];
-                if (!scan?.scanned) return null;
-                return (
-                  <div className="conflict-deepscan-result">
-                    {scan.overlap.length > 0 ? (
-                      <>
-                        <p className="conflict-deepscan-hit">
-                          <AlertTriangle size={13} />
-                          {t("conflict.overlapBody", {
-                            count: scan.totalOverlap,
-                            truncated: scan.truncated ? t("conflict.truncatedNote") : "",
-                          })}
-                        </p>
-                        <ul>
-                          {scan.overlap.map((resource) => (
-                            <li key={resource}>
-                              <code>{resource}</code>
-                            </li>
-                          ))}
-                        </ul>
-                        {scan.totalOverlap > scan.overlap.length ? (
-                          <small>
-                            {t("conflict.moreResources", {
-                              count: scan.totalOverlap - scan.overlap.length,
+          {groups.map((group) => {
+            const key = `${group.target.toLowerCase()}|${group.pending ? "pending" : "live"}`;
+            const scan = deepScans[key];
+            const filename = group.target.split(/[\\/]/).pop() || group.target;
+            return (
+              <div key={key} className={`conflict-group ${group.pending ? "pending" : "live"}`}>
+                <div className="conflict-group-head">
+                  <code>{filename}</code>
+                  <Badge tone={group.pending ? "yellow" : "red"}>
+                    {group.pending ? t("conflict.badgePending") : t("conflict.badgeLive")}
+                  </Badge>
+                </div>
+                {group.conflicts.map((conflict) => {
+                  const candidate = snapshot.state.mods.find((mod) => mod.id === conflict.modId);
+                  const other = snapshot.state.mods.find((mod) => mod.id === conflict.otherModId);
+                  const peers = [
+                    { entry: candidate, name: candidate?.name || conflict.modName || t("conflict.unknownMod") },
+                    { entry: other, name: other?.name || conflict.otherModName || t("conflict.unmanagedFile") },
+                  ];
+                  return (
+                    <div key={`${conflict.modId}-${conflict.otherModId ?? "unmanaged"}`} className="conflict-pair">
+                      {peers.map(({ entry, name }, index) => (
+                        <div key={index} className="conflict-peer">
+                          <div className="conflict-peer-copy">
+                            {entry ? (
+                              <button type="button" className="link-btn conflict-peer-name" onClick={() => onOpenMod(entry.id)}>
+                                {name}
+                              </button>
+                            ) : <strong>{name}</strong>}
+                            <span>{entry
+                              ? t(entry.enabled ? "conflict.claimDeployed" : "conflict.staged")
+                              : t("conflict.manualUnmanaged")}</span>
+                          </div>
+                          {entry?.enabled ? (
+                            <button
+                              className="btn btn-ghost btn-sm danger-text"
+                              onClick={() => setPendingDisable({ id: entry.id, name })}
+                              disabled={busyId === entry.id}
+                              title={t("conflict.disableTitle")}
+                              aria-label={t("conflict.disableMod", { name })}
+                            >
+                              {busyId === entry.id ? <Spinner size={12} /> : <Ban size={12} />}
+                              {t("conflict.disableShort")}
+                            </button>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+                <details className="conflict-details">
+                  <summary>{t("conflict.fileDetails")}</summary>
+                  <code>{group.target}</code>
+                  <p>{t(group.pending ? "conflict.pendingNote" : "conflict.liveNote")}</p>
+                  {group.target.toLowerCase().endsWith(".archive") ? (
+                    <button
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => void runDeepScan(group)}
+                      disabled={scan?.busy ?? false}
+                      title={t("conflict.deepScanTitle")}
+                    >
+                      {scan?.busy ? <Spinner size={12} /> : <Microscope size={12} />}
+                      {scan?.busy ? t("conflict.scanning") : t("conflict.deepScan")}
+                    </button>
+                  ) : null}
+                  {scan?.scanned ? (
+                    <div className="conflict-deepscan-result" role="status">
+                      {scan.overlap.length > 0 ? (
+                        <>
+                          <p className="conflict-deepscan-hit">
+                            <AlertTriangle size={13} />
+                            {t("conflict.overlapBody", {
+                              count: scan.totalOverlap,
+                              truncated: scan.truncated ? t("conflict.truncatedNote") : "",
                             })}
-                          </small>
-                        ) : null}
-                      </>
-                    ) : (
-                      <p className="conflict-deepscan-clean">
-                        <Sparkles size={13} />
-                        {t("conflict.clean")}
-                      </p>
-                    )}
-                    {scan.errors.length > 0 ? (
-                      <div className="conflict-deepscan-errors">
-                        {scan.errors.map((message, index) => (
-                          <p key={index}>{message}</p>
-                        ))}
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })()}
-              {group.pending ? (
-                <p className="conflict-group-explain">{t("conflict.pendingExplain")}</p>
-              ) : null}
-              {group.conflicts.map((conflict) => {
-                const candidate = snapshot.state.mods.find((mod) => mod.id === conflict.modId);
-                const other = conflict.otherModId
-                  ? snapshot.state.mods.find((mod) => mod.id === conflict.otherModId)
-                  : null;
-                return (
-                  <div
-                    key={`${conflict.modId}-${conflict.otherModId ?? "unmanaged"}`}
-                    className="conflict-pair"
-                  >
-                    <div className="conflict-chain">
-                      {group.pending ? (
-                        <>
-                          {other ? (
-                            <button
-                              className="conflict-chain-node owner"
-                              onClick={() => onOpenMod(other.id)}
-                            >
-                              <span className="chain-role">TARGET OWNER</span>
-                              <strong>{other.name}</strong>
-                              <em>{t("conflict.ownerDeployed")}</em>
-                            </button>
-                          ) : (
-                            <div className="conflict-chain-node owner static">
-                              <span className="chain-role">TARGET OWNER</span>
-                              <strong>{t("conflict.unmanagedFile")}</strong>
-                              <em>{t("conflict.manualNoOverwrite")}</em>
-                            </div>
-                          )}
-                          <div className="conflict-chain-link is-block">
-                            <span>BLOCKS</span>
-                            <ArrowRight size={14} />
-                          </div>
-                          <button
-                            className="conflict-chain-node blocked"
-                            onClick={() => onOpenMod(conflict.modId)}
-                          >
-                            <span className="chain-role">HELD BACK</span>
-                            <strong>{conflict.modName || candidate?.name || t("conflict.unknownMod")}</strong>
-                            <em>{t("conflict.pendingBlockedNote")}</em>
-                          </button>
+                          </p>
+                          <ul>
+                            {scan.overlap.map((resource) => <li key={resource}><code>{resource}</code></li>)}
+                          </ul>
+                          {scan.totalOverlap > scan.overlap.length ? (
+                            <small>{t("conflict.moreResources", { count: scan.totalOverlap - scan.overlap.length })}</small>
+                          ) : null}
                         </>
-                      ) : (
-                        <>
-                          <button
-                            className="conflict-chain-node owner"
-                            onClick={() => onOpenMod(conflict.modId)}
-                          >
-                            <span className="chain-role">CLAIM A</span>
-                            <strong>{conflict.modName || candidate?.name || t("conflict.unknownMod")}</strong>
-                            <em>{candidate?.enabled ? t("conflict.claimDeployed") : t("conflict.staged")}</em>
-                          </button>
-                          <div className="conflict-chain-link is-versus">
-                            <span>CONFLICT</span>
-                            <ArrowRight size={14} />
-                          </div>
-                          {other ? (
-                            <button
-                              className="conflict-chain-node blocked"
-                              onClick={() => onOpenMod(other.id)}
-                            >
-                              <span className="chain-role">CLAIM B</span>
-                              <strong>{other.name}</strong>
-                              <em>{other.enabled ? t("conflict.claimDeployed") : t("conflict.staged")}</em>
-                            </button>
-                          ) : (
-                            <div className="conflict-chain-node blocked static">
-                              <span className="chain-role">CLAIM B</span>
-                              <strong>{t("conflict.unmanagedFile")}</strong>
-                              <em>{t("conflict.manualUnmanaged")}</em>
-                            </div>
-                          )}
-                        </>
-                      )}
+                      ) : scan.compared < 2 || scan.errors.length > 0 || scan.truncated ? (
+                        <p>{t("conflict.scanInconclusive")}</p>
+                      ) : <p>{t("conflict.clean")}</p>}
+                      {scan.errors.map((message, index) => <p key={index} className="conflict-deepscan-errors">{message}</p>)}
                     </div>
-                    <p className="conflict-chain-note">
-                      {group.pending ? t("conflict.pendingNote") : t("conflict.liveNote")}
-                    </p>
-                    <div className="conflict-pair-actions">
-                      {!group.pending && candidate?.enabled ? (
-                        <button
-                          className="btn btn-ghost btn-sm danger-text"
-                          onClick={() =>
-                            setPendingDisable({ id: candidate.id, name: candidate.name })
-                          }
-                          disabled={busyId === candidate.id}
-                          title={t("conflict.disableTitle")}
-                        >
-                          {busyId === candidate.id ? <Spinner size={12} /> : <Ban size={12} />}
-                          {t("conflict.disableMod", { name: candidate.name })}
-                        </button>
-                      ) : null}
-                      {!group.pending && other?.enabled ? (
-                        <button
-                          className="btn btn-ghost btn-sm danger-text"
-                          onClick={() =>
-                            setPendingDisable({ id: other.id, name: other.name })
-                          }
-                          disabled={busyId === other.id}
-                          title={t("conflict.disableTitle")}
-                        >
-                          {busyId === other.id ? <Spinner size={12} /> : <Ban size={12} />}
-                          {t("conflict.disableMod", { name: other.name })}
-                        </button>
-                      ) : null}
-                      {group.pending && candidate ? (
-                        <button
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => onOpenMod(candidate.id)}
-                        >
-                          {t("conflict.viewCandidate")}
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ))}
+                  ) : null}
+                </details>
+              </div>
+            );
+          })}
         </div>
       )}
 
-      <ConflictAiAdvice open={open} onOpenDiagnostics={onOpenDiagnostics} onError={onError} />
+      {open && groups.length > 0 ? (
+        <details className="conflict-ai-details">
+          <summary><BrainCircuit size={15} /> {t("conflict.aiTitle")}</summary>
+          <ConflictAiAdvice open={open} onOpenDiagnostics={onOpenDiagnostics} onError={onError} />
+        </details>
+      ) : null}
     </Modal>
   );
 
@@ -501,7 +383,6 @@ function ConflictAiAdvice({
     <section className="conflict-ai">
       <div className="conflict-ai-head">
         <div>
-          <div className="panel-eyebrow">// OPTIONAL / AI</div>
           <h3><BrainCircuit size={15} /> {t("conflict.aiTitle")}</h3>
         </div>
         <Badge tone={status?.configured ? "cyan" : "muted"}>
